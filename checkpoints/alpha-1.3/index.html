@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RETURN TO OFFICE — a home-office horror</title>
+<style>
+:root{--bg:#0d0f14;--panel:#151922;--panel2:#1c2230;--line:#2a3245;--txt:#d7deea;--dim:#7d8aa3;--ok:#4ade80;--bad:#ff4d5e;--warn:#fbbf24;--acc:#60a5fa}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 ui-monospace,Consolas,Menlo,monospace;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:not-allowed}
+#app{display:flex;flex-direction:column;height:100%;position:relative}
+#app::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 var(--vig,60px) rgba(255,0,30,var(--vo,.0));z-index:40;transition:box-shadow .5s}
+header{display:flex;gap:18px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.5px}
+.brand small{color:var(--dim);font-weight:400;margin-left:8px}
+.bars{display:flex;gap:16px;flex:1;align-items:center;flex-wrap:wrap}
+.bar{display:flex;align-items:center;gap:8px;min-width:230px}
+.bar label{font-size:11px;color:var(--dim);white-space:nowrap}
+.track{flex:1;height:14px;background:#0a0c11;border:1px solid var(--line);border-radius:7px;overflow:hidden;min-width:110px}
+.track>div{height:100%;background:linear-gradient(90deg,#16a34a,#4ade80);transition:width .2s}
+.track.r>div{background:linear-gradient(90deg,#7f1d1d,#ff4d5e)}
+.track.low>div{background:linear-gradient(90deg,#b91c1c,#ff4d5e);animation:pulse .6s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.6)}}
+main{flex:1;display:flex;min-height:0}
+#desk{flex:1;position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+#tabs{display:flex;gap:4px;padding:8px 10px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+#tabs button{border-bottom:none;border-radius:6px 6px 0 0;background:var(--bg)}
+#tabs button.on{background:var(--panel2);border-color:var(--acc)}
+.badge{background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+#views{flex:1;overflow:auto;padding:16px;background:var(--panel2)}
+.view h3{margin:0 0 10px;color:var(--acc)}
+.sub{color:var(--dim);font-size:12px;margin-bottom:10px}
+#target{font-size:22px;background:#0a0c11;border:1px solid var(--line);border-radius:6px;padding:14px;margin:8px 0;word-break:break-all;min-height:56px}
+#target .g{color:var(--ok)}#target .b{color:#fff;background:var(--bad)}#target .r{color:var(--dim)}
+#typed{width:100%;font:inherit;font-size:20px;padding:12px;background:#0a0c11;color:var(--txt);border:1px solid var(--acc);border-radius:6px;outline:none}
+.ping,.lead,.listing{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.ping p{margin:4px 0 8px}
+.ttl{height:4px;background:#0a0c11;border-radius:2px;overflow:hidden;margin-bottom:8px}.ttl i{display:block;height:100%;background:var(--warn)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.code{background:#0a0c11;border:1px solid var(--line);border-radius:6px;padding:8px 0;margin:8px 0}
+.code button{display:block;width:100%;text-align:left;background:none;border:none;border-radius:0;padding:3px 14px;white-space:pre}
+.code button:hover{background:#1f2a40}
+.listing,.lead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tag{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--dim)}
+.tag.hot{color:var(--warn);border-color:var(--warn)}.tag.win{color:var(--ok);border-color:var(--ok)}.tag.dead{color:var(--bad);border-color:var(--bad)}
+.prog{height:8px;background:#0a0c11;border-radius:4px;overflow:hidden;margin:6px 0 12px}.prog i{display:block;height:100%;background:var(--acc)}
+#room{width:300px;background:var(--panel);border-left:1px solid var(--line);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#room h4{margin:4px 0 0;color:var(--dim);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+#room button{width:100%;text-align:left}
+.ev{border-color:var(--bad)!important;background:#2a1217!important;animation:pulse .5s infinite alternate}
+.glow{border-color:var(--warn)!important;animation:pulse .5s infinite alternate}
+#log{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+#log div:first-child{color:var(--txt)}
+#dark{position:absolute;inset:0;pointer-events:none;z-index:20;opacity:0;transition:opacity .3s;background:radial-gradient(circle 130px at var(--mx,50%) var(--my,50%),transparent 0,rgba(0,0,0,.95) 100%)}
+#dark.on{opacity:1;animation:flick 1.3s steps(1) infinite}
+@keyframes flick{0%{opacity:1}7%{opacity:.35}9%{opacity:1}55%{opacity:1}57%{opacity:.5}60%{opacity:1}}
+#deskfx{position:absolute;inset:0;pointer-events:none;z-index:30}
+#deskfx>*{pointer-events:auto}
+.face{position:absolute;font-size:96px;cursor:pointer;animation:shake .1s infinite;filter:drop-shadow(0 0 20px red);user-select:none}
+@keyframes shake{0%{transform:translate(2px,1px) scale(1.05)}50%{transform:translate(-2px,-1px) scale(1)}100%{transform:translate(1px,-2px) scale(1.07)}}
+.fake{position:absolute;right:14px;bottom:14px;width:330px;background:#10151f;border:1px solid var(--acc);border-radius:8px;padding:10px;box-shadow:0 6px 30px #000}
+.fake p{margin:4px 0 8px}
+.fake .x{position:absolute;top:2px;right:4px;border:none;background:none;color:var(--dim);padding:0 4px;font-size:11px}
+#call{position:absolute;inset:0;z-index:10;background:rgba(10,12,17,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center}
+#call[hidden]{display:none}
+#call .q{font-size:20px;max-width:640px}
+#call .opts{display:flex;flex-direction:column;gap:10px;width:min(560px,100%)}
+#call .opts button{padding:12px;font-size:15px}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;pointer-events:none;align-items:center}
+#toast div{background:#10151f;border:1px solid var(--line);padding:6px 14px;border-radius:6px;animation:fade 3.2s forwards}
+#toast .good{border-color:var(--ok);color:var(--ok)}#toast .bad{border-color:var(--bad);color:var(--bad)}
+@keyframes fade{0%{opacity:0;transform:translateY(-6px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+#overlay{position:fixed;inset:0;z-index:100;background:rgba(5,6,9,.96);display:flex;align-items:center;justify-content:center;padding:20px}
+#overlay[hidden]{display:none}
+.card{max-width:640px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px}
+.card h1{margin:0 0 4px;color:var(--bad);letter-spacing:1px}
+.card h2{margin:0 0 10px}
+.card .mail{background:#0a0c11;border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0;color:var(--dim);white-space:pre-wrap}
+.card ul{padding-left:18px;color:var(--dim)}
+.card button.big{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700;padding:10px 20px;margin-top:8px}
+#stalker{position:absolute;bottom:0;left:30%;width:200px;height:320px;z-index:5;pointer-events:none;opacity:0;transform-origin:50% 100%;transform:translateX(-50%) scale(.6);transition:opacity 2s,left 3s,transform 3s}
+#stalker .fc{position:absolute;left:50%;top:-18px;width:112px;margin-left:-56px;z-index:1;opacity:0;transition:opacity 2.5s;transform-origin:50% 100%;animation:tilt 11s infinite ease-in-out;filter:drop-shadow(0 0 18px #000)}
+@keyframes tilt{0%,100%{transform:rotate(-3deg) translateX(-2px)}45%{transform:rotate(1deg)}70%{transform:rotate(7deg) translateX(3px)}}
+.dface{display:block;width:100%;height:auto;overflow:visible}
+.dface .mouth{transform-box:fill-box;transform-origin:50% 25%;animation:grin 7s infinite ease-in-out}
+@keyframes grin{0%,100%{transform:scale(1,1)}55%{transform:scale(1.08,1.3)}}
+.dface .pupil{transition:transform .12s}
+.dface .jaw{transform-box:fill-box;transform-origin:50% 0%;animation:talk 4.3s infinite steps(1,end)}
+@keyframes talk{0%,38%{transform:scale(1,1)}41%{transform:scale(.94,1.7)}44%{transform:scale(1,1.1)}47%{transform:scale(.92,1.9)}50%{transform:scale(1,1)}53%{transform:scale(.96,1.5)}56%,78%{transform:scale(1,1)}80%{transform:scale(.93,1.8)}83%,100%{transform:scale(1,1)}}
+.dface .lid{transform-box:fill-box;transform-origin:50% 0%;transform:scaleY(0)}
+.dface .lid.l{animation:blinkL 5.3s infinite}
+.dface .lid.r{animation:blinkR 7.1s infinite 1.7s}
+@keyframes blinkL{0%,86%{transform:scaleY(0)}88%{transform:scaleY(1)}91%{transform:scaleY(0)}93%{transform:scaleY(1)}96%,100%{transform:scaleY(0)}}
+@keyframes blinkR{0%,70%{transform:scaleY(0)}74%{transform:scaleY(1)}90%{transform:scaleY(1)}94%,100%{transform:scaleY(0)}}
+.peek{position:absolute;width:62px;opacity:0;pointer-events:none!important;animation:eyefade 3s forwards;filter:grayscale(.4) brightness(.8)}
+#flash.show svg{width:min(82vmin,580px);animation:zoom .38s ease-out forwards}
+@keyframes zoom{from{transform:scale(.35)}to{transform:scale(1.18)}}
+.face svg{width:100%}
+#stalker .b{position:absolute;left:50%;top:78px;width:176px;height:250px;margin-left:-88px;background:#000;border-radius:70px 70px 0 0;box-shadow:0 0 44px 16px #000}
+#stalker .e{position:absolute;top:42px;width:13px;height:5px;background:#ff2030;border-radius:50%;box-shadow:0 0 14px 5px red;z-index:2;animation:blink 6s infinite}
+#stalker .e.l{left:calc(50% - 22px)}#stalker .e.r{left:calc(50% + 9px)}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.05)}}
+.eyes{position:absolute;display:flex;gap:9px;pointer-events:none!important;animation:eyefade 3s forwards}
+.eyes i{width:9px;height:4px;background:#ff2030;border-radius:50%;box-shadow:0 0 10px 4px red}
+@keyframes eyefade{0%{opacity:0}15%{opacity:1}85%{opacity:1}100%{opacity:0}}
+.ftxt{position:absolute;color:#ff2a3a;font-size:26px;letter-spacing:6px;text-transform:uppercase;pointer-events:none!important;text-shadow:0 0 14px #f00;animation:fade 4s forwards;font-weight:700}
+#flash{position:fixed;inset:0;z-index:90;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:42vmin;background:rgba(160,0,10,.0);opacity:0}
+#flash.show{opacity:1;background:rgba(160,0,10,.88);animation:shake .06s infinite}
+#app.shake{animation:appshake .45s}
+@keyframes appshake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,5px)}}
+#app.low::after{animation:beat .9s infinite}
+@keyframes beat{0%,100%{box-shadow:inset 0 0 90px rgba(255,0,30,.55)}50%{box-shadow:inset 0 0 180px rgba(255,0,30,.85)}}
+@media(max-width:820px){main{flex-direction:column}#room{width:auto;border-left:none;border-top:1px solid var(--line);max-height:38%}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">💼 RTO.exe <small id="day"></small></div>
+    <div class="bars">
+      <div class="bar"><label>PRODUCTIVITY = LIFE</label><div class="track" id="ptrack"><div id="pbar"></div></div><span id="pval"></span></div>
+      <div class="bar"><label>DEMON RAGE</label><div class="track r"><div id="abar"></div></div></div>
+      <div id="offerStat" class="sub" style="margin:0"></div>
+    </div>
+  </header>
+  <main>
+    <section id="desk">
+      <nav id="tabs"></nav>
+      <div id="views">
+        <div class="view" id="v-code">
+          <h3>💻 VS Cope — TICKET-4471</h3>
+          <div class="sub">Type the line exactly. Each line shipped = productivity.</div>
+          <div id="target"></div>
+          <input id="typed" autocomplete="off" spellcheck="false" placeholder="type here…">
+        </div>
+        <div class="view" id="v-slack" hidden></div>
+        <div class="view" id="v-review" hidden></div>
+        <div class="view" id="v-jobs" hidden></div>
+      </div>
+      <div id="dark"></div>
+      <div id="stalker"><div class="b"></div><div class="fc"></div><i class="e l"></i><i class="e r"></i></div>
+      <div id="call" hidden></div>
+      <div id="deskfx"></div>
+    </section>
+    <aside id="room"></aside>
+  </main>
+</div>
+<svg width="0" height="0" style="position:absolute"><defs><radialGradient id="dfSkin" cx="50%" cy="42%" r="68%"><stop offset="0" stop-color="#e8dfce"/><stop offset=".7" stop-color="#c7b9a4"/><stop offset="1" stop-color="#4a3f36"/></radialGradient></defs></svg>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="overlay"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const DAY_LEN=150, LAST_DAY=7;
+/* embed mode: running inside house.html on the office PC. The 3D house pauses/unpauses us and hears about scares + the win. */
+const EMBED=new URLSearchParams(location.search).has('embed');
+let HOLD=EMBED;
+const post=m=>{if(EMBED)try{parent.postMessage(Object.assign({rto:1},m),'*')}catch(e){}};
+if(EMBED){
+  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v});
+  addEventListener('keydown',e=>{if(e.key==='Escape')post({type:'stand'})});
+}
+
+/* ---------- audio ---------- */
+let AC=null;
+function beep(f=180,d=.25,type='sawtooth',v=.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+
+let DR=null;
+function getAC(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function drone(level){try{getAC();if(!DR){const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;f.connect(g);[46,48.5,69].forEach(fr=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start()});DR=g}DR.gain.setTargetAtTime(level,AC.currentTime,.5)}catch(e){}}
+function noise(d=.3,v=.25){try{getAC();const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
+function thump(){beep(55,.18,'sine',.25);setTimeout(()=>beep(48,.22,'sine',.2),170)}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.pitch=0;u.rate=.55;u.volume=.7;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function jumpscare(g,loud){const f=$('#flash');f.innerHTML=g?faceSVG():'';f.className='show';if(loud){noise(.45,.3);beep(40,.5,'sawtooth',.15)}setTimeout(()=>f.className='',380)}
+function shake(){const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),450)}
+function floatText(t){const d=document.createElement('div');d.className='ftxt';d.textContent=t;const r=$('#desk').getBoundingClientRect();d.style.left=rnd(30,Math.max(60,r.width-340))+'px';d.style.top=rnd(80,Math.max(100,r.height-100))+'px';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),4000)}
+function eyes(){if(aggr()>.5&&Math.random()<.35){peek();return}const d=document.createElement('div');d.className='eyes';const r=$('#desk').getBoundingClientRect();d.style.left=rnd(10,Math.max(20,r.width-50))+'px';d.style.top=rnd(70,Math.max(90,r.height-30))+'px';d.innerHTML='<i></i><i></i>';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),3100)}
+/* uncanny face: almost-human, asymmetric, eyes too wide, pinprick pupils, too many teeth */
+function faceSVG(){return '<svg class="dface" viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">'+
+ '<ellipse cx="100" cy="132" rx="72" ry="104" fill="url(#dfSkin)"/>'+
+ '<ellipse cx="62" cy="117" rx="25" ry="20" fill="#1a120c" opacity=".4"/><ellipse cx="140" cy="120" rx="27" ry="21" fill="#1a120c" opacity=".4"/>'+
+ '<ellipse cx="62" cy="116" rx="21" ry="16" fill="#f3eee4"/><ellipse cx="140" cy="119" rx="23" ry="17" fill="#f3eee4"/>'+
+ '<path d="M44 112l10 2M50 124l9-4M152 110l-9 4M156 124l-10-3M80 114l-8 1" stroke="#b04a4a" stroke-width=".8" opacity=".6" fill="none"/>'+
+ '<circle class="pupil" cx="62" cy="116" r="4.2" fill="#000"/><circle class="pupil" cx="140" cy="119" r="4.6" fill="#000"/>'+
+ '<ellipse class="lid l" cx="62" cy="116" rx="25" ry="20" fill="#d5c8b4"/><ellipse class="lid r" cx="140" cy="119" rx="27" ry="21" fill="#d2c4af"/>'+
+ '<ellipse cx="96" cy="160" rx="2.2" ry="4" fill="#5a4c40" opacity=".8"/><ellipse cx="106" cy="160" rx="2.2" ry="4" fill="#5a4c40" opacity=".8"/>'+
+ '<path d="M36 170Q30 190 44 204M166 168Q172 190 158 202" stroke="#6b5d52" stroke-width="1.5" fill="none" opacity=".7"/>'+
+ '<g class="mouth"><g class="jaw"><path d="M42 178Q100 214 160 176Q100 252 42 178Z" fill="#1a0505"/>'+
+ '<path d="M60 188Q100 217 146 186" stroke="#f4efe6" stroke-width="7" fill="none" stroke-dasharray="2.6 1.4"/>'+
+ '<path d="M62 186Q100 236 144 185" stroke="#f4efe6" stroke-width="6" fill="none" stroke-dasharray="2.6 1.4"/></g></g></svg>'}
+let MX=innerWidth/2,MY=innerHeight/2;
+document.addEventListener('pointermove',e=>{MX=e.clientX;MY=e.clientY});
+function lookAt(){document.querySelectorAll('.dface').forEach(svg=>{const r=svg.getBoundingClientRect();if(!r.width)return;const sc=r.width/200;svg.querySelectorAll('.pupil').forEach(p=>{const cx=r.left+(+p.getAttribute('cx'))*sc,cy=r.top+(+p.getAttribute('cy'))*sc;const dx=MX-cx,dy=MY-cy,d=Math.hypot(dx,dy)||1,m=Math.min(7,d/40);p.style.transform='translate('+(dx/d*m)+'px,'+(dy/d*m)+'px)'})})}
+setInterval(lookAt,80);
+$('#stalker .fc').innerHTML=faceSVG();
+function peek(){const d=document.createElement('div');d.className='peek';d.innerHTML=faceSVG();const r=$('#desk').getBoundingClientRect();d.style.left=Math.random()<.5?'-6px':(r.width-66)+'px';d.style.top=rnd(120,Math.max(140,r.height-160))+'px';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),3100)}
+const WHISPERS=['come to the office','behind you','he cannot save you','productivity is a lie','i am in the walls','look at me'];
+const CREEPY=[
+ {from:'█████',text:'I can see you typing.',good:'Block sender',bad:'Who is this?'},
+ {from:'unknown',text:'Your front door is unlocked.',good:'Block sender',bad:'…check the door'},
+ {from:'Dave (Eng Mgr)?',text:'Behind you. Not Dave.',good:'Report spam',bad:'turn around'},
+ {from:'█████',text:'Nice ticket. Last one.',good:'Block sender',bad:'lol thanks'}
+];
+
+/* ---------- content ---------- */
+const SNIPPETS=["const sum = (a, b) => a + b;","if (user == null) return;","for (let i = 0; i < n; i++) {","npm run build && npm test","git commit -m \"fix: typo\"","SELECT * FROM jobs WHERE remote;","await fetch('/api/tickets');","export default function App() {","return items.map(x => x * 2);","docker compose up -d --build","let ok = list.every(Boolean);","console.log('shipping it');","kubectl get pods -n prod","git push origin main --force"];
+const REVIEWS=[
+ {lines:["function avg(a) {","  let s = 0;","  for (let i = 0; i <= a.length; i++)","    s += a[i];","  return s / a.length;","}"],bug:2},
+ {lines:["app.post('/login', (req, res) => {","  const q = `SELECT * FROM users WHERE name='${req.body.name}'`;","  db.query(q, (err, rows) => {","    res.json(rows);","  });","});"],bug:1},
+ {lines:["async function load() {","  const r = fetch('/api/data');","  const j = await r.json();","  return j;","}"],bug:1},
+ {lines:["if (user.role = 'admin') {","  grantAccess();","} else {","  deny();","}"],bug:0},
+ {lines:["let total = 0;","items.forEach(async (i) => {","  total += await price(i);","});","console.log(total);"],bug:4},
+ {lines:["const pw = 'hunter2';","if (input === pw) {","  login();","}","return;"],bug:0}
+];
+const PINGS=[
+ {from:'Dave (Eng Mgr)',text:'Can you take a look at PR #412?',good:'On it 👍',bad:'per my last email'},
+ {from:'Priya (QA)',text:'Staging is down again, any idea?',good:'Checking logs now',bad:'have you tried not breaking it'},
+ {from:'#standup-bot',text:'Reminder: update your ticket status.',good:'Updated ✅',bad:'🙂'},
+ {from:'Karen (HR)',text:'Quick sync about "workplace flexibility"?',good:'Sure, 5 min',bad:'Contract. Section 4.'},
+ {from:'Tom (Intern)',text:'How do I revert a merge?',good:'git revert -m 1 <sha>',bad:'Pain. Just pain.'},
+ {from:'Dave (Eng Mgr)',text:'Sprint demo in 10, are you ready?',good:'Ready!',bad:'define ready'},
+ {from:'Lee (Ops)',text:'Prod alert: CPU 98%. Can you look?',good:'On it, 2 min',bad:'is it haunted?'},
+ {from:'Priya (QA)',text:'Found 3 regressions in your branch.',good:'Thanks, fixing',bad:'works on my machine'}
+];
+const QS_SCREEN=[
+ {q:'Why are you looking to leave your current company?',o:['Seeking growth and a remote-first culture','My employer summoned a demon','Mostly the money. All of it.']},
+ {q:'Tell me about a conflict with a coworker.',o:['We aligned on goals and resolved it calmly','I do not have coworkers, I have summoners','I won. Next question.']},
+ {q:'Where do you see yourself in 5 years?',o:['Leading a team shipping good products','Alive','Your job, honestly']},
+ {q:'Are you comfortable with async remote work?',o:['Yes, I have years of experience','Define "comfortable"','Only if the lights stay on']},
+ {q:'What is your greatest weakness?',o:['I over-polish; I now timebox it','Demons, mostly','Mondays']}
+];
+const QS_TECH=[
+ {q:'Time complexity of binary search?',o:['O(log n)','O(n)','O(1)']},
+ {q:'HTTP status for "resource created"?',o:['201','204','302']},
+ {q:'Which structure suits an LRU cache?',o:['Hash map + doubly linked list','A stack','Binary heap only']},
+ {q:'Undo last commit but keep the changes?',o:['git reset --soft HEAD~1','git clean -fdx','git blame']},
+ {q:'Smallest deployable unit in Kubernetes?',o:['Pod','Node','Namespace']},
+ {q:'The P in the CAP theorem stands for…',o:['Partition tolerance','Performance','Persistence']},
+ {q:'An idempotent request…',o:['Has the same effect if repeated','Is always cached','Cannot fail']},
+ {q:'What prevents SQL injection best?',o:['Parameterized queries','Longer passwords','Minifying JS']}
+];
+const COMPANIES=['Globex Remote','Initech Async','Hooli Distributed','Pied Piper WFH','Soylent Cloud','Wonka Digital','Stark Remote Inc.','Cyberdyne Home','Vandelay Async'];
+const ROLES=['Senior Backend Dev','Full-Stack Engineer','Platform Engineer','Staff SWE','DevOps (Remote-First)'];
+const DEFS={
+ lights:{drain:1.6,ttl:14,from:1,quip:['The bulb dies. Something giggles.','Power flickers. A shape in the dark.']},
+ door:{drain:.8,ttl:18,from:1,quip:['Doorbell. Nobody there. Again.','Three slow knocks. From inside the closet?']},
+ cat:{drain:.4,ttl:9,pen:8,from:1,quip:['Your mug slides off the desk. Slowly. Deliberately.','The cat stares at the corner. Then at you.']},
+ whisper:{drain:1.2,ttl:16,from:1,quip:['"…come to the office…" it breathes in your ear.','"…hybrid is a lie…" a voice hisses.']},
+ face:{drain:0,ttl:3.4,pen:14,from:2,quip:['A face presses against the monitor!']},
+ fake:{drain:.5,ttl:14,from:3,quip:['A message from your "manager" arrives. Hm.']},
+ glitch:{drain:1,ttl:14,from:4,quip:['Your IDE starts speaking in tongues.']}
+};
+const HR=[
+ 'Subject: Workplace Flexibility Update\n\nPer your contract we are legally unable to terminate you.\nPer our policy we have retained external resources to "encourage" attendance.\nThey start tonight.',
+ 'Subject: RE: RE: Where are you?\n\nWe noticed you are still alive. Congratulations.\nThe external resource has been upgraded to a "Senior Resource".\nPlease do not feed it.',
+ 'Subject: Calendar invite: 1:1 with Your Fears\n\nAttendance is mandatory.\nAnd now it can hijack your chat tools. Stay vigilant. Or come in.',
+ 'Subject: Productivity Optimization Initiative\n\nOur resource reports it can "smell the Jira boards". It is very motivated.\nIt now also corrupts developer tools. Synergy!',
+ 'Subject: Employee Wellness\n\nHave you considered Office Life? There is free fruit.\nThe resource says there is also a desk with your name on it.\nIt is carved. In the desk.',
+ 'Subject: FINAL NOTICE\n\nThe resource has been unusually calm. This is a bad sign.\nOur Legal team notes that "hunting" is not on the prohibited list. Technically.',
+ 'Subject: Last day before in-person mandate\n\nTomorrow the desk will be ready. So will it.\nSee you at 9:00.'
+];
+const DEATHS=['Productivity hit zero. The loophole closes with a click. Your desk at the office is... fine. You are not at it.','Your Jira board turned red. So did everything else. Contract: still valid. You: not.','Zero output. The demon whispers "per my last email" and takes the rest of the day off.'];
+
+/* ---------- state ---------- */
+let S=null, dirty=true, uid=1, lastTs=0;
+function fresh(){return{day:1,t:0,now:0,P:65,tab:'code',salt:3,saltUntil:0,duckLeft:1,duckArmed:false,coffeeUntil:0,crashUntil:0,hpUntil:0,hpCD:0,scares:[],nextScare:14,nextPing:4,pings:[],leads:[],listings:[],apply:null,call:null,target:'',typed:'',review:null,paused:true,over:false,log:[],tickets:0}}
+const ACTIVE=['applied','screen','techwait','tech','offer'];
+const aggr=()=>clamp(.1+(S.day-1)*.13+S.t/DAY_LEN*.1,0,1);
+const coffeeOn=()=>S.now<S.coffeeUntil;
+
+function startGame(){
+  S=fresh(); S.paused=false;
+  $('#deskfx').innerHTML=''; $('#overlay').hidden=true; $('#call').hidden=true;
+  for(let i=0;i<3;i++)S.listings.push(newListing());
+  newTarget(); newReview(); setTab('code'); drone(.02);
+  log('HR: "In-person attendance becomes mandatory Monday."');
+  render();
+}
+function newListing(){
+  const used=S.listings.map(l=>l.name).concat(S.leads.filter(l=>ACTIVE.includes(l.stage)).map(l=>l.name));
+  let pool=COMPANIES.filter(c=>!used.includes(c)); if(!pool.length)pool=COMPANIES;
+  return{id:uid++,name:pick(pool),role:pick(ROLES),pay:90+Math.floor(Math.random()*9)*10};
+}
+function newTarget(){S.target=pick(SNIPPETS);$('#typed').value='';updateTarget()}
+function newReview(){S.review=pick(REVIEWS);dirty=true}
+function log(t){S.log.unshift(t);S.log.length=Math.min(S.log.length,6);dirty=true}
+function toast(t,cls=''){const d=document.createElement('div');d.className=cls;d.textContent=t;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3300)}
+function gain(x){if(coffeeOn())x*=1.4;S.P=Math.min(100,S.P+x);toast('+'+x.toFixed(0)+' productivity','good')}
+function damage(x){S.P-=x;toast('−'+x.toFixed(0)+' productivity','bad');beep(120,.2,'square')}
+
+/* ---------- code view ---------- */
+function updateTarget(){
+  if(!S)return;
+  const t=S.target, v=$('#typed').value;
+  const glitch=S.scares.some(s=>s.type==='glitch');
+  let n=0;while(n<v.length&&n<t.length&&v[n]===t[n])n++;
+  let h='';
+  for(let i=0;i<t.length;i++){
+    let ch=t[i]; if(glitch&&Math.random()<.18)ch=pick('█▓☠Ж҉ø§'.split(''));
+    ch=ch.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    if(i<n)h+='<span class=g>'+ch+'</span>';
+    else if(i===n&&v.length>n)h+='<span class=b>'+ch+'</span>';
+    else h+='<span class=r>'+ch+'</span>';
+  }
+  $('#target').innerHTML=h;
+}
+$('#typed').addEventListener('input',()=>{
+  if(!S||S.paused||S.over)return;
+  updateTarget();
+  if($('#typed').value===S.target){gain(6);S.tickets++;newTarget()}
+});
+
+/* ---------- actions ---------- */
+function setTab(t){
+  S.tab=t;
+  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+t);
+  dirty=true;render();
+  if(t==='code')$('#typed').focus();
+}
+function act(a,arg,arg2){
+  if(!S&&a!=='start')return;
+  switch(a){
+    case'start':case'restart':startGame();break;
+    case'won':post({type:'won'});break;
+    case'tab':setTab(arg);break;
+    case'slack':{const p=S.pings.find(x=>x.id==arg);if(!p)break;S.pings=S.pings.filter(x=>x!==p);if(arg2=='1')gain(7);else damage(4);dirty=true;break}
+    case'review':{if(+arg===S.review.bug){gain(9);newReview()}else damage(5);break}
+    case'apply':{if(S.apply||S.leads.filter(l=>ACTIVE.includes(l.stage)).length>=5)break;const l=S.listings.find(x=>x.id==arg);if(l){S.apply={l,prog:0};S.listings=S.listings.filter(x=>x!==l);S.listings.push(newListing())}break}
+    case'join':startCall(+arg);break;
+    case'ans':answer(+arg);break;
+    case'accept':win();break;
+    case'lamp':resolveType('lights','💡 Lamp on. The shape retreats.');break;
+    case'door':resolveType('door','🚪 You open the door. Nobody. A note: "see you Monday".');break;
+    case'cat':resolveType('cat','🫖 You catch the mug. Cat is unimpressed.');break;
+    case'exorcise':resolveType('glitch','🔄 IDE restarted. It sounds relieved.');break;
+    case'salt':if(S.salt>0&&S.now>=S.saltUntil){S.salt--;S.saltUntil=S.now+15;log('🧂 Salt ring poured. Demon cannot cross (15s).')}break;
+    case'duck':if(S.duckLeft>0&&!S.duckArmed){S.duckLeft--;S.duckArmed=true;log('🦆 Rubber duck on the desk. It will take the next hit.')}break;
+    case'coffee':if(S.now>=S.crashUntil){S.coffeeUntil=S.now+20;S.crashUntil=S.now+32;log('☕ Coffee! Gains ×1.4 for 20s. The crash comes after.')}break;
+    case'hp':if(S.now>=S.hpCD){S.hpUntil=S.now+20;S.hpCD=S.now+45;const w=S.scares.find(s=>s.type==='whisper');if(w)removeScare(w);log('🎧 Headphones on (20s). Whispers blocked. Pings come late.')}break;
+    case'banish':{const s=S.scares.find(x=>x.id==arg);if(s){removeScare(s);log('✋ You slam the lid on the face. It leaves. Sulking.');beep(600,.1,'square')}break}
+    case'fakereply':{const s=S.scares.find(x=>x.id==arg);if(s){removeScare(s);damage(10);S.nextScare=Math.min(S.nextScare,1.5);log('You replied. "Manager" signs off with 🔥.')}break}
+    case'fakeno':{const s=S.scares.find(x=>x.id==arg);if(s){removeScare(s);log('✖ Dismissed. Real managers use Jira.')}break}
+  }
+  dirty=true;render();
+}
+function resolveType(type,msg){const s=S.scares.find(x=>x.type===type);if(s){removeScare(s);log(msg);beep(700,.12,'sine')}}
+function removeScare(sc){S.scares=S.scares.filter(x=>x!==sc);if(sc.el)sc.el.remove();dirty=true}
+
+/* ---------- scares ---------- */
+function spawnScare(){
+  const types=Object.keys(DEFS).filter(k=>DEFS[k].from<=S.day&&!S.scares.some(s=>s.type===k));
+  if(!types.length)return;
+  const type=pick(types),def=DEFS[type];
+  if(S.now<S.saltUntil){log('🧂 Salt ring holds. The demon hisses.');return}
+  if(S.duckArmed){S.duckArmed=false;log('🦆 The duck took the hit. It squeaks. Hero.');beep(900,.1,'square');return}
+  if(type==='whisper'&&S.now<S.hpUntil){log('🎧 Headphones on. Whisper wasted.');return}
+  const sc={id:uid++,type,def,until:S.now+def.ttl};
+  post({type:'scare',kind:type});
+  S.scares.push(sc);log(pick(def.quip));beep(rnd(70,130),.4);shake();
+  if(type==='face')jumpscare('👹',true);
+  else if(type==='lights'){jumpscare('',false);noise(.25,.15)}
+  else if(type==='door'){thump();setTimeout(thump,500);setTimeout(thump,1000)}
+  else if(type==='whisper'){const w=pick(WHISPERS);floatText(w);speak(w)}
+  else if(type==='glitch'||type==='fake')noise(.3,.15);
+  if(type==='face')makeFace(sc);
+  if(type==='fake')makeFake(sc);
+}
+function makeFace(sc){
+  const d=document.createElement('div');d.className='face';d.innerHTML=faceSVG();d.style.width='150px';d.dataset.act='banish';d.dataset.arg=sc.id;
+  const r=$('#desk').getBoundingClientRect();
+  d.style.left=rnd(40,Math.max(60,r.width-160))+'px';d.style.top=rnd(80,Math.max(100,r.height-180))+'px';
+  $('#deskfx').appendChild(d);sc.el=d;
+}
+function makeFake(sc){
+  const d=document.createElement('div');d.className='fake';
+  d.innerHTML='<button class=x data-act=fakeno data-arg='+sc.id+'>✕</button><b>💬 Manager (verified ✓)</b><p>"Hey! Quick thing — come in tomorrow 😊 we saved you a desk. Reply to confirm."</p><button data-act=fakereply data-arg='+sc.id+'>Reply: confirm</button>';
+  $('#deskfx').appendChild(d);sc.el=d;
+}
+
+/* ---------- calls ---------- */
+function startCall(id){
+  const l=S.leads.find(x=>x.id===id);if(!l||S.call)return;
+  const kind=l.stage==='screen'?'screen':'tech';
+  const bank=kind==='screen'?QS_SCREEN:QS_TECH,n=kind==='screen'?3:4;
+  const qs=shuffle(bank).slice(0,n).map(q=>({q:q.q,opts:shuffle(q.o.map((t,i)=>({t,ok:i===0})))}));
+  const tmax=kind==='screen'?10:12;
+  S.call={l,kind,qs,i:0,right:0,tleft:tmax,tmax};
+  log((kind==='screen'?'📞 Recruiter screen':'🧠 Technical interview')+' with '+l.name+'. Do not blink.');
+}
+function answer(idx){
+  const c=S.call;if(!c)return;
+  const q=c.qs[c.i];
+  if(idx>=0&&q.opts[idx].ok){c.right++;toast('Good answer','good')}else toast(idx<0?'Time!':'Bad answer','bad');
+  c.i++;c.tleft=c.tmax;
+  if(c.i>=c.qs.length){
+    const need=c.kind==='screen'?2:3,pass=c.right>=need;
+    S.call=null;
+    if(pass){
+      if(c.kind==='screen'){c.l.stage='techwait';c.l.at=S.now+rnd(6,11);log('✅ '+c.l.name+': passed screen. They will schedule a technical.')}
+      else{c.l.stage='offer';log('🎉 '+c.l.name+' sends an OFFER!');beep(880,.3,'sine')}
+    }else{c.l.stage='failed';log('❌ '+c.l.name+': "We went with another candidate."')}
+  }
+}
+
+/* ---------- main loop ---------- */
+function tick(dt){
+  if(!S||S.paused||S.over)return;
+  S.now+=dt;S.t+=dt;
+  // drain
+  let mult=1;
+  if(S.call)mult=1.5;else if(S.tab==='jobs')mult=1.8;
+  if(S.now<S.crashUntil&&S.now>=S.coffeeUntil)mult*=1.5;
+  let sd=0;S.scares.forEach(s=>sd+=s.def.drain);
+  S.P-=((0.7+0.12*S.day)*mult+sd)*dt;
+  // apply progress
+  if(S.apply&&S.tab==='jobs'&&!S.call){
+    S.apply.prog+=dt/3;
+    if(S.apply.prog>=1){const l=S.apply.l;S.leads.push({id:uid++,name:l.name,role:l.role,stage:'applied',at:S.now+rnd(10,20)});S.apply=null;log('📨 Applied to '+l.name+'.');dirty=true}
+  }
+  // leads
+  S.leads.forEach(l=>{
+    if(l.stage==='applied'&&S.now>=l.at){
+      const r=Math.random();
+      if(r<.5){l.stage='screen';l.exp=S.now+30;log('📞 '+l.name+' wants a recruiter screen!');beep(660,.15,'sine')}
+      else if(r<.8){l.stage='rejected';log('✉ '+l.name+': rejection email.')}
+      else{l.stage='ghosted';log('👻 '+l.name+' ghosted you. Brutal.')}
+      dirty=true;
+    }else if(l.stage==='techwait'&&S.now>=l.at){l.stage='tech';l.exp=S.now+35;log('🧠 '+l.name+' invites you to a technical!');beep(660,.15,'sine');dirty=true}
+    else if((l.stage==='screen'||l.stage==='tech')&&S.now>=l.exp&&!(S.call&&S.call.l===l)){l.stage='missed';log('⏰ You missed the call with '+l.name+'.');dirty=true}
+  });
+  if(S.leads.length>8){S.leads=S.leads.filter((l,i)=>ACTIVE.includes(l.stage)||i>S.leads.length-6)}
+  // call timer
+  if(S.call){S.call.tleft-=dt;if(S.call.tleft<=0)answer(-1)}
+  // pings
+  S.nextPing-=dt;
+  if(S.nextPing<=0){
+    if(S.pings.length<4){
+      let p=pick(PINGS);if(Math.random()<aggr()*.6)p=pick(CREEPY);
+      S.pings.push({id:uid++,from:p.from,text:p.text,opts:shuffle([{t:p.good,ok:1},{t:p.bad,ok:0}]),ttl:S.now<S.hpUntil?7:15,until:S.now+(S.now<S.hpUntil?7:15)});dirty=true;
+    }
+    S.nextPing=Math.max(4,rnd(6,10)-S.day*.4);
+  }
+  S.pings=S.pings.filter(p=>{if(S.now>=p.until){damage(5);log('💬 Ignored ping from '+p.from+'.');dirty=true;return false}return true});
+  // scares
+  S.nextScare-=dt;
+  if(S.nextScare<=0){
+    if(S.scares.length<3)spawnScare();
+    const A=aggr();S.nextScare=rnd(9-5*A,16-8*A);
+  }
+  S.scares.slice().forEach(sc=>{if(S.now>=sc.until){if(sc.def.pen){damage(sc.def.pen);log('It got you. Cackling.');if(sc.type==='face')jumpscare('💀',true)}removeScare(sc)}});
+  // heartbeat + eyes in the dark
+  if(S.P<35){S.hb=(S.hb||0)-dt;if(S.hb<=0){thump();S.hb=.45+S.P/35*.8}}
+  S.nextEyes=(S.nextEyes===undefined?6:S.nextEyes)-dt;
+  if(S.nextEyes<=0){if(aggr()>.25)eyes();S.nextEyes=Math.max(1.5,rnd(4,10)-aggr()*4)}
+  // end states
+  if(S.P<=0){S.P=0;lose()}
+  else if(S.t>=DAY_LEN)endDay();
+}
+function frame(ts){
+  const dt=Math.min(.25,(ts-lastTs)/1000||0);lastTs=ts;
+  if(HOLD){requestAnimationFrame(frame);return}
+  tick(dt);
+  if(S&&S.scares.some(s=>s.type==='glitch'))updateTarget();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(()=>{if(S)render()},250);
+
+/* ---------- endings ---------- */
+function showCard(html){const o=$('#overlay');o.innerHTML='<div class=card>'+html+'</div>';o.hidden=false}
+function clearFx(){S.scares.forEach(s=>s.el&&s.el.remove());S.scares=[]}
+function lose(){S.over=true;clearFx();beep(55,1.2);showCard('<h1>YOU DIED</h1><h2>Productivity: 0</h2><p>'+pick(DEATHS)+'</p><p class=sub>Day '+S.day+' · '+S.tickets+' lines shipped</p><button class="big" data-act=restart>Try again</button>')}
+function win(){S.over=true;clearFx();beep(880,.5,'sine');
+  if(EMBED){showCard('<h1 style="color:var(--ok)">OFFER ACCEPTED</h1><h2>Resignation sent.</h2><p>You email HR: "Effective immediately. Remote. Per my last email."</p><p>The contract is void. The lights in the house start to flicker. Something just noticed.</p><p class=sub>Day '+S.day+'</p><button class="big" data-act=won style="background:var(--ok);border-color:var(--ok);color:#000">Close the laptop</button>');return}
+  showCard('<h1 style="color:var(--ok)">YOU ESCAPED</h1><h2>Offer accepted. Resignation sent.</h2><p>You email HR: "Effective immediately. Remote. Per my last email."</p><p>The demon\'s contract is void. It slumps, takes off its lanyard, and quietly applies to Globex Remote. Survived in '+S.day+' day'+(S.day>1?'s':'')+'.</p><p class=sub>Epilogue: your new company\'s all-hands starts with "we are excited to announce... a summoning"</p><button class="big" data-act=restart style="background:var(--ok);border-color:var(--ok);color:#000">Play again</button>')}
+function endDay(){
+  S.paused=true;clearFx();
+  if(S.day>=LAST_DAY){
+    S.over=true;
+    showCard('<h1>MONDAY</h1><h2>RTO takes effect.</h2><p>You survived the week but never found a new job. You show up to the office. Your desk is waiting. The demon is wearing a name badge. Your new manager.</p><p class=sub>Ending: "Per Our Policy"</p><button class="big" data-act=restart>Try again</button>');return;
+  }
+  const mail=HR[Math.min(S.day-1,HR.length-1)];
+  showCard('<h2>🌙 Day '+S.day+' survived</h2><div class=mail>'+mail.replace(/</g,'&lt;')+'</div><ul><li>+20 productivity (sleep, sort of)</li><li>+1 salt</li><li>Rubber duck refilled</li><li>Demon rage rises</li></ul><button class=big data-act=nextday>Day '+(S.day+1)+'</button>');
+}
+function nextDay(){
+  S.day++;S.t=0;S.P=Math.min(100,S.P+20);S.salt++;S.duckLeft=1;S.duckArmed=false;S.coffeeUntil=S.crashUntil=S.hpUntil=S.hpCD=S.saltUntil=0;
+  S.nextScare=10;S.nextPing=3;S.pings=[];
+  log('☀ Day '+S.day+'. The demon cracked its knuckles overnight.');
+  $('#overlay').hidden=true;S.paused=false;dirty=true;render();
+  if(S.tab==='code')$('#typed').focus();
+}
+
+/* ---------- render ---------- */
+const STAGE={applied:['Waiting for reply…',''],screen:['📞 Recruiter screen invite','hot'],techwait:['Passed screen · scheduling technical…',''],tech:['🧠 Technical interview invite','hot'],offer:['🎉 OFFER','win'],rejected:['Rejected','dead'],ghosted:['Ghosted','dead'],missed:['Missed the call','dead'],failed:['Failed interview','dead']};
+function render(){
+  if(!S)return;
+  const A=aggr();
+  const h=9+Math.floor(S.t/DAY_LEN*8),m=Math.floor((S.t/DAY_LEN*8*60)%60);
+  $('#day').textContent='Day '+S.day+'/'+LAST_DAY+' · '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  $('#pbar').style.width=clamp(S.P,0,100)+'%';
+  $('#pval').textContent=Math.ceil(clamp(S.P,0,100));
+  $('#ptrack').classList.toggle('low',S.P<25);
+  $('#abar').style.width=(A*100)+'%';
+  const act_=S.leads.filter(l=>ACTIVE.includes(l.stage));
+  const best=['offer','tech','techwait','screen','applied'].find(s=>act_.some(l=>l.stage===s));
+  $('#offerStat').textContent='Pipeline: '+act_.length+' active'+(best?' · best: '+STAGE[best][0]:'');
+  $('#app').style.setProperty('--vo',(.12+A*.35+(S.scares.length*.1)).toFixed(2));
+  $('#app').style.setProperty('--vig',(50+S.scares.length*40)+'px');
+  const prox=clamp(A*.6+(1-clamp(S.P,0,100)/100)*.55+S.scares.length*.08,0,1);
+  const st=$('#stalker');st.style.opacity=(S.over||S.paused)?0:(prox>.3?Math.min(.92,(prox-.3)*1.5):0);
+  st.style.left=(12+prox*38)+'%';st.style.transform='translateX(-50%) scale('+(.55+prox*.9).toFixed(2)+')';
+  const fo=(S.over||S.paused)?0:clamp((prox-.45)*2.2,0,1);
+  $('#stalker .fc').style.opacity=fo;
+  st.querySelectorAll('.e').forEach(e=>e.style.opacity=1-fo);
+  $('#app').classList.toggle('low',S.P<30&&!S.over);
+  drone(S.over||S.paused?0:.015+A*.05);
+  $('#dark').classList.toggle('on',S.scares.some(s=>s.type==='lights'));
+  // tabs
+  const jobsBadge=act_.some(l=>l.stage==='screen'||l.stage==='tech'||l.stage==='offer')?'<b class=badge>!</b>':'';
+  $('#tabs').innerHTML=[['code','💻 Code',''],['slack','💬 Slack',S.pings.length?'<b class=badge>'+S.pings.length+'</b>':''],['review','🔍 Review',''],['jobs','📄 Docs (definitely work)',jobsBadge]].map(t=>'<button data-act=tab data-arg='+t[0]+(S.tab===t[0]?' class=on':'')+'>'+t[1]+t[2]+'</button>').join('');
+  // slack
+  $('#v-slack').innerHTML='<h3>💬 Slack</h3>'+(S.pings.length?S.pings.map(p=>'<div class=ping><b>'+p.from+'</b><p>'+p.text+'</p><div class=ttl><i style="width:'+clamp((p.until-S.now)/p.ttl*100,0,100)+'%"></i></div><div class=btns>'+p.opts.map(o=>'<button data-act=slack data-arg='+p.id+' data-arg2='+o.ok+'>'+o.t+'</button>').join('')+'</div></div>').join(''):'<div class=sub>No pings. Suspicious.</div>');
+  // review
+  const rv=S.review;
+  $('#v-review').innerHTML='<h3>🔍 Review PR #'+(400+S.tickets)+'</h3><div class=sub>Click the buggy line. Wrong clicks cost productivity.</div><div class=code>'+rv.lines.map((l,i)=>'<button data-act=review data-arg='+i+'>'+l.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</button>').join('')+'</div>';
+  // jobs
+  let jh='<h3>📄 Docs (definitely work)</h3><div class=sub>Applying only progresses while this tab is open. Productivity drains faster here. Boss may be watching.</div>';
+  if(S.apply)jh+='<div>Tailoring cover letter for <b>'+S.apply.l.name+'</b>…</div><div class=prog><i style="width:'+S.apply.prog*100+'%"></i></div>';
+  const full=act_.length>=5;
+  jh+='<h3 style="margin-top:6px">Open roles</h3>'+S.listings.map(l=>'<div class=listing><div><b>'+l.name+'</b><br><span class=sub>'+l.role+' · 100% remote · $'+l.pay+'k</span></div><button data-act=apply data-arg='+l.id+((S.apply||full)?' disabled':'')+'>Apply</button></div>').join('');
+  jh+='<h3>Pipeline</h3>'+(S.leads.length?S.leads.slice().reverse().map(l=>{
+    const st=STAGE[l.stage];let b='';
+    if(l.stage==='screen'||l.stage==='tech')b='<button data-act=join data-arg='+l.id+(S.call?' disabled':'')+'>Join call ('+Math.max(0,Math.ceil(l.exp-S.now))+'s)</button>';
+    if(l.stage==='offer')b='<button data-act=accept data-arg='+l.id+' style="border-color:var(--ok);color:var(--ok)">Accept &amp; resign</button>';
+    return'<div class=lead><div><b>'+l.name+'</b><br><span class="tag '+st[1]+'">'+st[0]+'</span></div>'+b+'</div>'}).join(''):'<div class=sub>Nothing yet. Apply somewhere.</div>');
+  $('#v-jobs').innerHTML=jh;
+  // call
+  const cEl=$('#call');
+  if(S.call){
+    const c=S.call,q=c.qs[c.i];
+    cEl.hidden=false;
+    cEl.innerHTML='<div class=sub>'+(c.kind==='screen'?'📞 Recruiter screen':'🧠 Technical')+' · '+c.l.name+' · question '+(c.i+1)+'/'+c.qs.length+'</div><div class=q>'+q.q+'</div><div class=ttl style="width:min(560px,100%)"><i style="width:'+c.tleft/c.tmax*100+'%;background:var(--bad)"></i></div><div class=opts>'+q.opts.map((o,i)=>'<button data-act=ans data-arg='+i+'>'+o.t+'</button>').join('')+'</div>';
+  }else cEl.hidden=true;
+  // room
+  const ev=[];
+  S.scares.forEach(s=>{
+    if(s.type==='lights')ev.push('<button class=ev data-act=lamp>💡 Flip the lamp</button>');
+    if(s.type==='door')ev.push('<button class=ev data-act=door>🚪 Answer the door</button>');
+    if(s.type==='cat')ev.push('<button class=ev data-act=cat>🫖 Catch the mug!</button>');
+    if(s.type==='glitch')ev.push('<button class=ev data-act=exorcise>🔄 Restart the IDE</button>');
+    if(s.type==='whisper')ev.push('<div class="sub" style="color:var(--bad)">🗣 Whispers… (headphones!)</div>');
+    if(s.type==='face')ev.push('<div class="sub" style="color:var(--bad)">👹 FACE — click it!</div>');
+    if(s.type==='fake')ev.push('<div class="sub" style="color:var(--bad)">💬 Suspicious message. Dismiss it.</div>');
+  });
+  const hpOn=S.now<S.hpUntil,hpCD=Math.ceil(S.hpCD-S.now),sa=S.now<S.saltUntil;
+  const cOn=coffeeOn(),crash=S.now<S.crashUntil&&!cOn;
+  const whisper=S.scares.some(s=>s.type==='whisper');
+  $('#room').innerHTML='<h4>🏠 Your house</h4>'+
+   '<div>'+(ev.length?ev.join(''):'<div class=sub>All quiet… for now.</div>')+'</div>'+
+   '<h4>Defenses</h4>'+
+   '<button data-act=salt'+(S.salt<1||sa?' disabled':'')+'>🧂 Salt ring ('+S.salt+') '+(sa?'· active '+Math.ceil(S.saltUntil-S.now)+'s':'· blocks scares 15s')+'</button>'+
+   '<button data-act=duck'+(S.duckLeft<1||S.duckArmed?' disabled':'')+'>🦆 Rubber duck '+(S.duckArmed?'· armed':'('+S.duckLeft+') · absorbs 1 scare')+'</button>'+
+   '<button data-act=coffee class="'+(cOn?'':'')+'"'+(S.now<S.crashUntil?' disabled':'')+'>☕ Coffee '+(cOn?'· buzzing '+Math.ceil(S.coffeeUntil-S.now)+'s':crash?'· crashing '+Math.ceil(S.crashUntil-S.now)+'s':'· gains ×1.4, then crash')+'</button>'+
+   '<button data-act=hp'+(whisper&&!hpOn?' class=glow':'')+(S.now<S.hpCD?' disabled':'')+'>🎧 Headphones '+(hpOn?'· on '+Math.ceil(S.hpUntil-S.now)+'s':hpCD>0?'· cooldown '+hpCD+'s':'· block whispers 20s')+'</button>'+
+   '<h4>Demon log</h4><div id=log>'+S.log.map(l=>'<div>'+l.replace(/</g,'&lt;')+'</div>').join('')+'</div>';
+}
+
+/* ---------- input ---------- */
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('[data-act]');
+  if(!b||b.disabled)return;
+  const a=b.dataset.act;
+  if(a==='nextday'){nextDay();return}
+  if(a==='start'||a==='restart'){startGame();return}
+  act(a,b.dataset.arg,b.dataset.arg2);
+});
+$('#desk').addEventListener('pointermove',e=>{const r=$('#desk').getBoundingClientRect();$('#dark').style.setProperty('--mx',(e.clientX-r.left)+'px');$('#dark').style.setProperty('--my',(e.clientY-r.top)+'px')});
+
+/* ---------- title ---------- */
+showCard('<h1>RETURN TO OFFICE</h1><h2>a home-office horror <small style="color:var(--dim);font-size:12px">MVP v0.1</small></h2><div class=mail>Subject: Mandatory In-Person Attendance\n\nYour contract protects you from termination if you refuse.\nIt does not mention what the company may send to your house.</div><ul><li><b>Productivity is your life.</b> Hit 0 and the demon takes you.</li><li>Earn it: type tickets (Code), answer pings (Slack), catch bugs (Review).</li><li>Escape: Docs tab → apply → recruiter screen → technical → offer → resign. Job hunting drains productivity faster.</li><li>The demon scares and distracts. Use the house on the right.</li><li>Survive 7 days. Land the job.</li></ul><button class=big data-act=start>Begin Day 1</button>');
+</script>
+</body>
+</html>

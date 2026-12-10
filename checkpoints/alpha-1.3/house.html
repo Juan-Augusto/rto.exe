@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTO — The Last Night (alpha 0.1)</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;color:#d7deea}
+#c{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 40px rgba(0,0,0,.85)}
+#alert{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 220px 60px rgba(255,0,20,.75);z-index:5}
+#caught{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;background:#7a0008}
+#caught.show{display:flex}
+#caught canvas{width:min(80vmin,560px);height:auto;animation:zoom .35s ease-out forwards}
+@keyframes zoom{from{transform:scale(.3)}to{transform:scale(1.15)}}
+#caught.done{background:rgba(5,0,0,.94)}
+#caught.done canvas{animation:none;opacity:.35;transform:scale(1.15);filter:blur(1px)}
+#caught .msg{position:absolute;text-align:center;cursor:pointer}
+#caught .msg[hidden]{display:none}
+#caught h1{color:#ff4d5e;letter-spacing:3px;margin:0}
+#slats{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4}
+#slats.on{opacity:1}
+#slats.on.peek{opacity:.28;transition:opacity .12s}
+#slats.wardrobe{background:repeating-linear-gradient(0deg,rgba(0,0,0,.95) 0 11px,rgba(0,0,0,0) 11px 21px),radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(0,0,0,.9) 100%)}
+#slats.bed{background:linear-gradient(180deg,#000 0,#000 50%,rgba(0,0,0,.35) 60%,rgba(0,0,0,0) 66%,rgba(0,0,0,0) 90%,#000 100%)}
+#slats.tub{background:repeating-linear-gradient(90deg,rgba(190,200,210,.45) 0 46px,rgba(110,125,140,.6) 46px 62px),radial-gradient(ellipse at center,rgba(0,0,0,0) 35%,rgba(0,0,0,.85) 100%)}
+#fade{position:fixed;inset:0;background:#000;opacity:0;transition:opacity .16s;pointer-events:none;z-index:70}
+#prompt{position:fixed;left:50%;top:62%;transform:translateX(-50%);display:none;color:#e8dfc4;background:rgba(0,0,0,.55);border:1px solid #5a5240;padding:3px 12px;border-radius:4px;z-index:6;pointer-events:none}
+#breath{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);width:220px;display:none;z-index:6;text-align:center;font-size:11px;color:#9fb4c8}
+#breath div{height:7px;border:1px solid #5a6b7c;margin-top:2px}
+#breath i{display:block;height:100%;background:#8fb4d9}
+#cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:rgba(255,255,255,.55);border-radius:50%;pointer-events:none}
+#clock{position:fixed;top:12px;right:16px;font-size:22px;letter-spacing:2px;color:#cbd3e0;text-shadow:0 0 8px #000}
+#room{position:fixed;bottom:12px;left:16px;color:#8d98ad;text-shadow:0 0 6px #000}
+#dbg{position:fixed;top:12px;left:16px;color:#7bd88f;white-space:pre;text-shadow:0 0 4px #000}
+#inv{position:fixed;left:16px;bottom:34px;color:#c8bd9a;font-size:13px;z-index:6;text-shadow:0 0 4px #000;white-space:pre;pointer-events:none}
+#hint{position:fixed;bottom:12px;right:16px;color:#6b7790;font-size:12px;text-align:right}
+#start{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:20px}
+#start[hidden],#dbg[hidden]{display:none}
+#start h1{color:#ff4d5e;letter-spacing:3px;margin:0 0 6px}
+.dim{color:#6b7790}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="slats"></div><div id="fade"></div><div id="prompt"></div><div id="breath">BREATH<div><i></i></div></div>
+<div id="alert"></div><div id="vig"></div><div id="cross"></div>
+<div id="clock">18:00</div><div id="room"></div><div id="dbg" hidden></div>
+<div id="inv"></div>
+<div id="hint">WASD move · Shift sprint · C crouch · F flashlight · Click use/hide/pick up · R duck · T salt · V coffee · F3 debug text · ` dev menu (hotkeys 1-8)</div>
+<div id="caught"><canvas id="jcan" width="400" height="520"></canvas><div class="msg" hidden><h1>CAUGHT</h1><p>Click or press Enter to retry from <b>--:--</b></p></div></div>
+<div id="start">
+  <h1>THE LAST NIGHT <small style="color:#6b7790;font-size:13px;letter-spacing:1px">ALPHA 1.3</small></h1>
+  <p>You resigned. The contract lapses at midnight.<br>The demon has until then.</p>
+  <p class="dim">Click to enter · WASD move · Shift sprint · C crouch · F flashlight · Esc release mouse · ` dev/test menu</p>
+  <p class="dim">The demon hunts from 15s in. Sprinting is loud. Crouch behind low furniture, or hide: E at the wardrobe, bed or shower (hold Q inside to peek: silent, restores breath, but it can see you).</p>
+</div>
+<script src="lib/three.min.js"></script>
+<script src="js/house/map.js"></script>
+<script src="js/house/world.js"></script>
+<script src="js/house/player.js"></script>
+<script src="js/house/demon.js"></script>
+<script src="js/house/hide.js"></script>
+<script src="js/house/tools.js"></script>
+<script src="js/house/work.js"></script>
+<script src="js/house/demonview.js"></script>
+<script src="js/house/dev.js"></script>
+<script src="js/house/main.js"></script>
+</body>
+</html>
