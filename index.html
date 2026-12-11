@@ -114,6 +114,10 @@ main{flex:1;display:flex;min-height:0}
 #app.low::after{animation:beat .9s infinite}
 @keyframes beat{0%,100%{box-shadow:inset 0 0 90px rgba(255,0,30,.55)}50%{box-shadow:inset 0 0 180px rgba(255,0,30,.85)}}
 @media(max-width:820px){main{flex-direction:column}#room{width:auto;border-left:none;border-top:1px solid var(--line);max-height:38%}}
+/* reduced scares (Settings, pause menu): no full-screen flash, no shake, no strobing; the face shows small */
+body.rs #flash,body.rs #flash.show{background:none!important;animation:none!important}
+body.rs #flash.show svg{width:min(40vmin,240px);animation:none}
+body.rs #app.shake,body.rs .face,body.rs #dark.on,body.rs #app.low::after,body.rs .ev,body.rs .glow,body.rs .track.low>div{animation:none!important}
 </style>
 </head>
 <body>
@@ -152,6 +156,8 @@ main{flex:1;display:flex;min-height:0}
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="overlay"></div>
+<script src="js/settings.js"></script>
+<script src="js/pause.js"></script>
 
 <script>
 'use strict';
@@ -166,7 +172,9 @@ const EMBED=new URLSearchParams(location.search).has('embed');
 let HOLD=EMBED;
 const post=m=>{if(EMBED)try{parent.postMessage(Object.assign({rto:1},m),'*')}catch(e){}};
 if(EMBED){
-  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v});
+  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v;
+    // settings relayed by the house (mute / reduced scares / difficulty)
+    if(m&&m.rto&&m.type==='settings'&&e.source===parent&&m.s)RTOSettings.set(m.s)});
   addEventListener('keydown',e=>{
     if(e.key==='Escape')post({type:'stand'});
     // the 3D page's dev menu keys never reach it while this frame has focus: forward them (backquote only outside text fields, it can appear in code snippets)
@@ -177,16 +185,22 @@ if(EMBED){
 
 /* ---------- audio ---------- */
 let AC=null;
-function beep(f=180,d=.25,type='sawtooth',v=.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+// master gain: Mute silences everything the 2D game plays (beeps, noise, drone, whispers)
+let MASTER=null;
+function outNode(){if(!MASTER){MASTER=AC.createGain();MASTER.gain.value=RTOSettings.get().mute?0:1;MASTER.connect(AC.destination)}return MASTER}
+// volume multiplier for scare sounds: Reduced scares makes them much quieter
+const SV=()=>RTOSettings.get().reducedScares?.35:1;
+function beep(f=180,d=.25,type='sawtooth',v=.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(outNode());o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
 
 let DR=null;
 function getAC(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
-function drone(level){try{getAC();if(!DR){const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;f.connect(g);[46,48.5,69].forEach(fr=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start()});DR=g}DR.gain.setTargetAtTime(level,AC.currentTime,.5)}catch(e){}}
-function noise(d=.3,v=.25){try{getAC();const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
-function thump(){beep(55,.18,'sine',.25);setTimeout(()=>beep(48,.22,'sine',.2),170)}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.pitch=0;u.rate=.55;u.volume=.7;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function jumpscare(g,loud){const f=$('#flash');f.innerHTML=g?faceSVG():'';f.className='show';if(loud){noise(.45,.3);beep(40,.5,'sawtooth',.15)}setTimeout(()=>f.className='',380)}
-function shake(){const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),450)}
+function drone(level){try{getAC();if(!DR){const g=AC.createGain();g.gain.value=0;g.connect(outNode());const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;f.connect(g);[46,48.5,69].forEach(fr=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start()});DR=g}DR.gain.setTargetAtTime(level,AC.currentTime,.5)}catch(e){}}
+function noise(d=.3,v=.25){try{getAC();const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(outNode());s.start()}catch(e){}}
+function thump(v=1){beep(55,.18,'sine',.25*v);setTimeout(()=>beep(48,.22,'sine',.2*v),170)}
+function speak(t){try{const st=RTOSettings.get();if(st.mute)return;const u=new SpeechSynthesisUtterance(t);u.pitch=0;u.rate=.55;u.volume=.7*(st.reducedScares?.35:1);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+// reduced scares: the face is drawn small, with no full-screen flash
+function jumpscare(g,loud){const f=$('#flash');f.innerHTML=g?faceSVG():'';f.className='show';if(loud){noise(.45,.3*SV());beep(40,.5,'sawtooth',.15*SV())}setTimeout(()=>f.className='',380)}
+function shake(){if(RTOSettings.get().reducedScares)return;const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),450)}
 function floatText(t){const d=document.createElement('div');d.className='ftxt';d.textContent=t;const r=$('#desk').getBoundingClientRect();d.style.left=rnd(30,Math.max(60,r.width-340))+'px';d.style.top=rnd(80,Math.max(100,r.height-100))+'px';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),4000)}
 function eyes(){if(aggr()>.5&&Math.random()<.35){peek();return}const d=document.createElement('div');d.className='eyes';const r=$('#desk').getBoundingClientRect();d.style.left=rnd(10,Math.max(20,r.width-50))+'px';d.style.top=rnd(70,Math.max(90,r.height-30))+'px';d.innerHTML='<i></i><i></i>';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),3100)}
 /* uncanny face: almost-human, asymmetric, eyes too wide, pinprick pupils, too many teeth */
@@ -319,7 +333,7 @@ function updateTarget(){
   $('#target').innerHTML=h;
 }
 $('#typed').addEventListener('input',()=>{
-  if(!S||S.paused||S.over)return;
+  if(!S||S.paused||S.over||PAUSED)return;
   updateTarget();
   if($('#typed').value===S.target){gain(6);S.tickets++;newTarget()}
 });
@@ -370,12 +384,12 @@ function spawnScare(){
   if(type==='whisper'&&S.now<S.hpUntil){log('🎧 Headphones on. Whisper wasted.');return}
   const sc={id:uid++,type,def,until:S.now+def.ttl};
   post({type:'scare',kind:type,day:S.day});
-  S.scares.push(sc);log(pick(def.quip));beep(rnd(70,130),.4);shake();
+  S.scares.push(sc);log(pick(def.quip));beep(rnd(70,130),.4,'sawtooth',.05*SV());shake();
   if(type==='face')jumpscare('👹',true);
-  else if(type==='lights'){jumpscare('',false);noise(.25,.15)}
-  else if(type==='door'){thump();setTimeout(thump,500);setTimeout(thump,1000)}
+  else if(type==='lights'){jumpscare('',false);noise(.25,.15*SV())}
+  else if(type==='door'){thump(SV());setTimeout(()=>thump(SV()),500);setTimeout(()=>thump(SV()),1000)}
   else if(type==='whisper'){const w=pick(WHISPERS);floatText(w);speak(w)}
-  else if(type==='glitch'||type==='fake')noise(.3,.15);
+  else if(type==='glitch'||type==='fake')noise(.3,.15*SV());
   if(type==='face')makeFace(sc);
   if(type==='fake')makeFake(sc);
 }
@@ -472,13 +486,30 @@ function tick(dt){
 }
 function frame(ts){
   const dt=Math.min(.25,(ts-lastTs)/1000||0);lastTs=ts;
-  if(HOLD){requestAnimationFrame(frame);return}
+  if(HOLD||PAUSED){requestAnimationFrame(frame);return} // lastTs is already ts: no catch-up jump on resume
   tick(dt);
   if(S&&S.scares.some(s=>s.type==='glitch'))updateTarget();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 setInterval(()=>{if(S)render()},250);
+
+/* ---------- pause (Esc, standalone only: inside the house Esc stands up from the PC) + settings ---------- */
+let PAUSED=false;
+const PAUSEMENU=RTOPause.create({onResume:()=>setPaused(false)});
+function setPaused(v){
+  if(v===PAUSED)return;
+  if(v&&(!S||S.over||!$('#overlay').hidden))return; // nothing to pause on the title / end cards
+  PAUSED=v;
+  if(v){PAUSEMENU.open();const a=document.activeElement;if(a&&a.blur)a.blur()}
+  else{PAUSEMENU.close();if(S&&S.tab==='code')$('#typed').focus()}
+}
+if(!EMBED)addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat)return;setPaused(!PAUSED)});
+function applySettings(s){
+  document.body.classList.toggle('rs',!!s.reducedScares);
+  if(MASTER)MASTER.gain.value=s.mute?0:1;
+}
+RTOSettings.onChange(applySettings);applySettings(RTOSettings.get());
 
 /* ---------- endings ---------- */
 function showCard(html){const o=$('#overlay');o.innerHTML='<div class=card>'+html+'</div>';o.hidden=false}
