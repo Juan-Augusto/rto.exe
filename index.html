@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 'unsafe-inline': game script + styles are inline. 'file:' so it still loads from file:// (opaque origin). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>RETURN TO OFFICE — a home-office horror</title>
 <style>
 :root{--bg:#0d0f14;--panel:#151922;--panel2:#1c2230;--line:#2a3245;--txt:#d7deea;--dim:#7d8aa3;--ok:#4ade80;--bad:#ff4d5e;--warn:#fbbf24;--acc:#60a5fa}
@@ -164,9 +166,14 @@ const DAY_LEN=150, LAST_DAY=7;
 /* embed mode: running inside house.html on the office PC. The 3D house pauses/unpauses us and hears about scares + the win. */
 const EMBED=new URLSearchParams(location.search).has('embed');
 let HOLD=EMBED;
-const post=m=>{if(EMBED)try{parent.postMessage(Object.assign({rto:1},m),'*')}catch(e){}};
+// file:// pages have an opaque origin ('null'), so postMessage needs '*' and origin can't be compared there
+const FILE_PROTO=location.protocol==='file:';
+const post=m=>{if(EMBED&&parent!==window)try{parent.postMessage(Object.assign({rto:1},m),FILE_PROTO?'*':location.origin)}catch(e){}};
 if(EMBED){
-  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v});
+  addEventListener('message',e=>{
+    if(e.source!==parent)return;
+    if(!FILE_PROTO&&e.origin!==location.origin)return;
+    const m=e.data;if(m&&m.rto===1&&m.type==='pause')HOLD=m.v===true});
   addEventListener('keydown',e=>{
     if(e.key==='Escape')post({type:'stand'});
     // the 3D page's dev menu keys never reach it while this frame has focus: forward them (backquote only outside text fields, it can appear in code snippets)

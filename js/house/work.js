@@ -53,7 +53,11 @@
     document.body.appendChild(pc);
     pc.querySelector('.stand').addEventListener('click', e => { e.stopPropagation(); W.stand(true); });
     W.banner = document.createElement('div'); W.banner.id = 'banner'; document.body.appendChild(W.banner);
-    addEventListener('message', e => { if (W.frame && e.source === W.frame.contentWindow && e.data && e.data.rto) W.onMessage(e.data); });
+    addEventListener('message', e => {
+      if (!W.frame || e.source !== W.frame.contentWindow) return;
+      if (location.protocol !== 'file:' && e.origin !== location.origin) return; // file:// origin is opaque ('null')
+      if (e.data && e.data.rto === 1 && typeof e.data.type === 'string') W.onMessage(e.data);
+    });
     addEventListener('keydown', e => { if (W.seated && e.code === 'Escape') W.stand(true); });
   };
 
@@ -68,7 +72,7 @@
     try { window.focus(); if (A) { A.canvas.tabIndex = -1; A.canvas.focus({ preventScroll: true }); } if (document.activeElement && document.activeElement !== A.canvas && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
   };
 
-  const post = m => { try { W.frame && W.frame.contentWindow.postMessage(Object.assign({ rto: 1 }, m), '*'); } catch (e) {} };
+  const post = m => { try { W.frame && W.frame.contentWindow.postMessage(Object.assign({ rto: 1 }, m), location.protocol === 'file:' ? '*' : location.origin); } catch (e) {} };
 
   W.sit = function () {
     const A = H.api; if (!A || W.seated) return;

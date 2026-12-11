@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- scripts are all external (no unsafe-inline for script); styles are inline/JS-injected. 'file:' keeps file:// working. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; frame-src 'self' file:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>RTO — The Last Night (alpha 1.5)</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;color:#d7deea}
