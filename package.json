@@ -1,0 +1,12 @@
+{
+  "name": "rto-demon",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Demon AI and pathfinding tests for the house game (js/house)",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
