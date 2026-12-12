@@ -45,6 +45,7 @@
   addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'KeyE' && !e.repeat) interact(); // E still works as an alternative to the mouse
+    if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setMuted(!MUTED);
     if (!e.repeat && !G.caught && !G.over && !H.menuOpen) {
       if (e.code === 'KeyR') H.throwDuck(P);
       if (e.code === 'KeyT') H.placeSalt(P);
@@ -57,7 +58,9 @@
   addEventListener('keyup', e => { keys[e.code] = false; });
   // left mouse button = interact: hide / leave a hiding spot, open doors, switches, pick things up
   function interact() { if (G.caught || G.over || H.menuOpen || H.work.seated) return; if (H.work.nearDesk(P)) { H.work.sit(); return; } if (P.hidden || H.nearSpot(P) || !H.toolInteract(P)) H.tryHide(); }
-  addEventListener('mousedown', e => { if (e.button === 0 && (locked || noLock) && !(e.target.closest && e.target.closest('#dev'))) interact(); });
+  addEventListener('mousedown', e => { if (e.button === 0 && (locked || noLock) && !(e.target.closest && e.target.closest('#dev, #mute'))) interact(); });
+  document.getElementById('mute').addEventListener('mousedown', e => e.preventDefault());
+  document.getElementById('mute').addEventListener('click', () => setMuted(!MUTED));
   const overlay = document.getElementById('start');
   let locked = false;
   const noLock = q.has('nolock');
@@ -78,10 +81,24 @@
 
   // ---- audio ----
   let AC = null;
+  // mute: one flag shared with the embedded MVP (localStorage + postMessage 'mute'); M key and the on-screen button
+  const MUTE_KEY = 'rtoMuted';
+  let MUTED = false;
+  try { MUTED = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+  function setMuted(v, remote) {
+    MUTED = !!v;
+    try { localStorage.setItem(MUTE_KEY, MUTED ? '1' : '0'); } catch (e) {}
+    if (BUSN && AC) BUSN.m.gain.setTargetAtTime(MUTED ? 0 : 1, AC.currentTime, 0.03);
+    const mb = document.getElementById('mute'); if (mb) mb.textContent = MUTED ? '🔇 Muted (M)' : '🔊 Sound (M)';
+    if (!remote && H.work && H.work.setMute) H.work.setMute(MUTED); // tell the PC frame
+  }
+  H.setMuted = setMuted; H.isMuted = () => MUTED;
+  document.getElementById('mute').textContent = MUTED ? '🔇 Muted (M)' : '🔊 Sound (M)';
   function getAC() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} return AC; }
   // master bus: everything goes through a low-pass so the world can be muffled (hiding), plus optional stereo pan for positional sounds
   let BUSN = null, panNow = null;
-  function bus(a) { if (!BUSN) { const g = a.createGain(), f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 18000; g.connect(f); f.connect(a.destination); BUSN = { g, f }; } return BUSN.g; }
+  // master gain after the muffle filter: mute silences every 3D sound (drone, footsteps, creaks, chase pulse, breathing)
+  function bus(a) { if (!BUSN) { const g = a.createGain(), f = a.createBiquadFilter(), m = a.createGain(); f.type = 'lowpass'; f.frequency.value = 18000; m.gain.value = MUTED ? 0 : 1; g.connect(f); f.connect(m); m.connect(a.destination); BUSN = { g, f, m }; } return BUSN.g; }
   function out(a) { const b = bus(a); if (panNow === null || !a.createStereoPanner) return b; const p = a.createStereoPanner(); p.pan.value = panNow; p.connect(b); return p; }
   const panOf = (x, z) => -Math.sin(H.angDiff(Math.atan2(-(x - P.x), -(z - P.z)), P.yaw));
   const at = (x, z, fn) => { panNow = Math.max(-1, Math.min(1, panOf(x, z))); try { fn(); } finally { panNow = null; } };

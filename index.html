@@ -17,6 +17,7 @@ header{display:flex;gap:18px;align-items:center;padding:8px 14px;background:var(
 .brand{font-weight:700;letter-spacing:.5px}
 .brand small{color:var(--dim);font-weight:400;margin-left:8px}
 .bars{display:flex;gap:16px;flex:1;align-items:center;flex-wrap:wrap}
+#mute{font:12px ui-monospace,Consolas,Menlo,monospace;padding:3px 9px;white-space:nowrap}
 .bar{display:flex;align-items:center;gap:8px;min-width:230px}
 .bar label{font-size:11px;color:var(--dim);white-space:nowrap}
 .track{flex:1;height:14px;background:#0a0c11;border:1px solid var(--line);border-radius:7px;overflow:hidden;min-width:110px}
@@ -125,6 +126,7 @@ main{flex:1;display:flex;min-height:0}
       <div class="bar"><label>DEMON RAGE</label><div class="track r"><div id="abar"></div></div></div>
       <div id="offerStat" class="sub" style="margin:0"></div>
     </div>
+    <button id="mute" title="Mute / unmute (M)">🔊 Sound (M)</button>
   </header>
   <main>
     <section id="desk">
@@ -166,7 +168,7 @@ const EMBED=new URLSearchParams(location.search).has('embed');
 let HOLD=EMBED;
 const post=m=>{if(EMBED)try{parent.postMessage(Object.assign({rto:1},m),'*')}catch(e){}};
 if(EMBED){
-  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v});
+  addEventListener('message',e=>{const m=e.data;if(m&&m.rto&&m.type==='pause')HOLD=!!m.v;if(m&&m.rto&&m.type==='mute')setMuted(m.v,true)});
   addEventListener('keydown',e=>{
     if(e.key==='Escape')post({type:'stand'});
     // the 3D page's dev menu keys never reach it while this frame has focus: forward them (backquote only outside text fields, it can appear in code snippets)
@@ -176,15 +178,27 @@ if(EMBED){
 }
 
 /* ---------- audio ---------- */
-let AC=null;
-function beep(f=180,d=.25,type='sawtooth',v=.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+/* master gain: every sound goes through MASTER, so mute silences beeps, drone, jumpscare noise and speech alike. Flag persisted in localStorage (shared with the house page). */
+const MUTE_KEY='rtoMuted';
+let AC=null, MASTER=null, MUTED=false;
+try{MUTED=localStorage.getItem(MUTE_KEY)==='1'}catch(e){}
+function beep(f=180,d=.25,type='sawtooth',v=.05){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(outNode());o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
 
 let DR=null;
 function getAC(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
-function drone(level){try{getAC();if(!DR){const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;f.connect(g);[46,48.5,69].forEach(fr=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start()});DR=g}DR.gain.setTargetAtTime(level,AC.currentTime,.5)}catch(e){}}
-function noise(d=.3,v=.25){try{getAC();const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
+function outNode(){getAC();if(!MASTER){MASTER=AC.createGain();MASTER.gain.value=MUTED?0:1;MASTER.connect(AC.destination)}return MASTER}
+function setMuted(v,remote){
+  MUTED=!!v;
+  try{localStorage.setItem(MUTE_KEY,MUTED?'1':'0')}catch(e){}
+  if(MASTER&&AC)MASTER.gain.setTargetAtTime(MUTED?0:1,AC.currentTime,.03);
+  if(MUTED&&window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
+  $('#mute').textContent=MUTED?'🔇 Muted (M)':'🔊 Sound (M)';
+  if(!remote)post({type:'mute',v:MUTED});
+}
+function drone(level){try{getAC();if(!DR){const g=AC.createGain();g.gain.value=0;g.connect(outNode());const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;f.connect(g);[46,48.5,69].forEach(fr=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=fr;o.connect(f);o.start()});DR=g}DR.gain.setTargetAtTime(level,AC.currentTime,.5)}catch(e){}}
+function noise(d=.3,v=.25){try{getAC();const n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g);g.connect(outNode());s.start()}catch(e){}}
 function thump(){beep(55,.18,'sine',.25);setTimeout(()=>beep(48,.22,'sine',.2),170)}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.pitch=0;u.rate=.55;u.volume=.7;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function speak(t){if(MUTED)return;try{const u=new SpeechSynthesisUtterance(t);u.pitch=0;u.rate=.55;u.volume=.7;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function jumpscare(g,loud){const f=$('#flash');f.innerHTML=g?faceSVG():'';f.className='show';if(loud){noise(.45,.3);beep(40,.5,'sawtooth',.15)}setTimeout(()=>f.className='',380)}
 function shake(){const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),450)}
 function floatText(t){const d=document.createElement('div');d.className='ftxt';d.textContent=t;const r=$('#desk').getBoundingClientRect();d.style.left=rnd(30,Math.max(60,r.width-340))+'px';d.style.top=rnd(80,Math.max(100,r.height-100))+'px';$('#deskfx').appendChild(d);setTimeout(()=>d.remove(),4000)}
@@ -589,6 +603,16 @@ document.addEventListener('pointerdown',e=>{
   act(a,b.dataset.arg,b.dataset.arg2);
 });
 $('#desk').addEventListener('pointermove',e=>{const r=$('#desk').getBoundingClientRect();$('#dark').style.setProperty('--mx',(e.clientX-r.left)+'px');$('#dark').style.setProperty('--my',(e.clientY-r.top)+'px')});
+
+/* ---------- mute: M key (not while typing in the code box, where M is a letter) + header button ---------- */
+addEventListener('keydown',e=>{
+  if(e.code!=='KeyM'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))return;
+  e.preventDefault();setMuted(!MUTED);
+});
+$('#mute').addEventListener('mousedown',e=>e.preventDefault()); // keep focus in the code box
+$('#mute').addEventListener('click',()=>setMuted(!MUTED));
+$('#mute').textContent=MUTED?'🔇 Muted (M)':'🔊 Sound (M)';
 
 /* ---------- title ---------- */
 showCard('<h1>RETURN TO OFFICE</h1><h2>a home-office horror <small style="color:var(--dim);font-size:12px">MVP v0.1</small></h2><div class=mail>Subject: Mandatory In-Person Attendance\n\nYour contract protects you from termination if you refuse.\nIt does not mention what the company may send to your house.</div><ul><li><b>Productivity is your life.</b> Hit 0 and the demon takes you.</li><li>Earn it: type tickets (Code), answer pings (Slack), catch bugs (Review).</li><li>Escape: Docs tab → apply → recruiter screen → technical → offer → resign. Job hunting drains productivity faster.</li><li>The demon scares and distracts. Use the house on the right.</li><li>Survive 7 days. Land the job.</li></ul><button class=big data-act=start>Begin Day 1</button>');

@@ -12,7 +12,7 @@ Snapshot: `index.mvp-v0.1.html` (identical to `index.html` at time of tagging). 
 ## Known gaps / improvement ideas
 - Never playtested for balance (drain/gain, scare frequency, interview difficulty).
 - Visuals checked only via headless screenshots; animation motion not watched live.
-- No mute / volume toggle (drone, whisper TTS, jumpscare noise).
+- Mute: done (M key + header button, one flag shared by the MVP and the house via localStorage `rtoMuted` and postMessage `mute`). No volume slider yet.
 - No save, no difficulty setting, only 3 endings.
 - Face is flat SVG; could add skin texture, more expressions, mouth syncing to whispers on purpose.
 - Content pools small (14 code lines, 6 reviews, 8 pings, ~13 interview questions).

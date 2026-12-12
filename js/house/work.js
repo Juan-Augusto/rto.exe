@@ -69,6 +69,7 @@
   };
 
   const post = m => { try { W.frame && W.frame.contentWindow.postMessage(Object.assign({ rto: 1 }, m), '*'); } catch (e) {} };
+  W.setMute = v => post({ type: 'mute', v });
 
   W.sit = function () {
     const A = H.api; if (!A || W.seated) return;
@@ -80,7 +81,7 @@
       W.pc.style.display = 'block';
       if (!W.frame) {
         const f = W.frame = document.createElement('iframe'); f.src = 'index.html?embed=1'; f.setAttribute('allow', 'autoplay');
-        f.addEventListener('load', () => post({ type: 'pause', v: !W.seated }));
+        f.addEventListener('load', () => { post({ type: 'pause', v: !W.seated }); post({ type: 'mute', v: H.isMuted() }); });
         W.pc.querySelector('.bez').insertBefore(f, W.pc.querySelector('.scan'));
       }
       post({ type: 'pause', v: false });
@@ -105,6 +106,7 @@
     else if (m.type === 'stand') W.stand(true);
     else if (m.type === 'won') { W.day = m.day; W.startNight(); }
     else if (m.type === 'scare') { if (m.day) W.day = m.day; W.cue(m.kind); }
+    else if (m.type === 'mute') H.setMuted(m.v, true); // the MVP's M key / button: follow it, don't echo back
   };
 
   // ---- the house reacts to what is happening on the PC ----
