@@ -17,15 +17,30 @@
   };
   const KEY = 'rtoHouseFlags';
   const F = H.FLAGS = Object.assign({}, DEFAULTS);
-  try { Object.assign(F, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  // accept a value only if it matches the type of the default; ignore everything else
+  const coerce = (k, v) => {
+    const t = typeof DEFAULTS[k];
+    if (k === 'diff') return typeof v === 'string' && has(DIFFS, v) ? v : undefined;
+    if (t === 'number') return typeof v === 'number' && isFinite(v) ? Math.max(-1e4, Math.min(1e4, v)) : undefined;
+    if (t === 'boolean') return typeof v === 'boolean' ? v : undefined;
+    return undefined;
+  };
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (o && typeof o === 'object' && !Array.isArray(o)) {
+      Object.keys(o).forEach(k => { if (has(DEFAULTS, k)) { const v = coerce(k, o[k]); if (v !== undefined) F[k] = v; } });
+    }
+  } catch (e) {}
   // URL overrides: ?flags=god,timeScale=20
   const q = new URLSearchParams(location.search);
-  (q.get('flags') || '').split(',').filter(Boolean).forEach(tok => {
+  (q.get('flags') || '').split(',').filter(Boolean).slice(0, 64).forEach(tok => {
     const [k, v] = tok.split('=');
-    if (!(k in DEFAULTS)) return;
-    F[k] = typeof DEFAULTS[k] === 'number' ? parseFloat(v) : (v === undefined ? true : v !== '0' && v !== 'false');
+    if (!has(DEFAULTS, k) || k === 'diff') return;
+    if (typeof DEFAULTS[k] === 'number') { const n = coerce(k, parseFloat(v)); if (n !== undefined) F[k] = n; }
+    else F[k] = v === undefined ? true : v !== '0' && v !== 'false';
   });
-  if (DIFFS[q.get('diff')]) Object.assign(F, DIFFS[q.get('diff')], { diff: q.get('diff') });
+  { const d = q.get('diff'); if (typeof d === 'string' && has(DIFFS, d)) Object.assign(F, DIFFS[d], { diff: d }); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(F)); } catch (e) {} };
 
   H.setDifficulty = function (name) {
