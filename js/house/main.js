@@ -51,6 +51,9 @@
       if (e.code === 'KeyV') H.drinkCoffee(P);
     }
     if (e.code === 'KeyF' && !e.repeat && !P.hidden) { G.flashOn = !G.flashOn; flash.visible = G.flashOn; click(); }
+    // Esc: resume if paused, else pause. (While the mouse is locked the browser takes Esc and unlocks: pointerlockchange pauses.)
+    // Ignored right after W.stand(), which also handles Esc at the PC.
+    if (e.code === 'Escape' && !e.repeat && !H.work.seated && !(H.work.standAt && performance.now() - H.work.standAt < 300)) { H.setPaused(!H.paused); }
     if (e.code === 'F3') { e.preventDefault(); document.getElementById('dbg').hidden = !document.getElementById('dbg').hidden; }
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   });
@@ -62,12 +65,33 @@
   let locked = false;
   const noLock = q.has('nolock');
   if (noLock) overlay.hidden = true;
+  H.playing = noLock; // the game has started (we have had the mouse): Esc / losing the mouse then opens the pause menu
+  // ---- pause (Esc): freezes the clock, demon, work phase and audio clock; the render keeps going ----
+  const PAUSE = RTOPause.create({ onResume: () => H.setPaused(false) });
+  H.paused = false;
+  H.setPaused = function (v) {
+    if (v === H.paused) return;
+    if (v && (G.caught || G.over || H.menuOpen || H.work.seated || !H.playing)) return;
+    H.paused = v;
+    if (v) {
+      for (const k in keys) keys[k] = false;
+      document.exitPointerLock && document.exitPointerLock();
+      overlay.hidden = true; PAUSE.open();
+    } else {
+      PAUSE.close(); getAC();
+      // Esc is not a user gesture for pointer lock: if the browser refuses, the 'click to resume' screen takes over
+      if (!noLock && canvas.requestPointerLock) { overlay.hidden = false; canvas.requestPointerLock(); }
+    }
+  };
   overlay.addEventListener('click', () => { if (G.over) return; canvas.requestPointerLock && canvas.requestPointerLock(); getAC(); });
   canvas.addEventListener('click', () => { if (!locked && !noLock && !G.caught) canvas.requestPointerLock && canvas.requestPointerLock(); });
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === canvas;
+    if (locked) H.playing = true;
     if (G.over) return; // the ending card stays up (releasing the mouse at midnight fires this event after the card is shown)
-    overlay.hidden = locked || G.caught || H.menuOpen || H.work.seated;
+    overlay.hidden = locked || G.caught || H.menuOpen || H.work.seated || H.paused;
+    // mouse lost mid-game (Esc, alt-tab): pause instead of the bare 'click to enter' screen
+    if (!locked && H.playing && !H.paused) H.setPaused(true);
   });
   document.addEventListener('mousemove', e => {
     if (!locked) return;
@@ -81,7 +105,7 @@
   function getAC() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} return AC; }
   // master bus: everything goes through a low-pass so the world can be muffled (hiding), plus optional stereo pan for positional sounds
   let BUSN = null, panNow = null;
-  function bus(a) { if (!BUSN) { const g = a.createGain(), f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 18000; g.connect(f); f.connect(a.destination); BUSN = { g, f }; } return BUSN.g; }
+  function bus(a) { if (!BUSN) { const g = a.createGain(), f = a.createBiquadFilter(); g.gain.value = RTOSettings.get().mute ? 0 : 1; f.type = 'lowpass'; f.frequency.value = 18000; g.connect(f); f.connect(a.destination); BUSN = { g, f }; } return BUSN.g; }
   function out(a) { const b = bus(a); if (panNow === null || !a.createStereoPanner) return b; const p = a.createStereoPanner(); p.pan.value = panNow; p.connect(b); return p; }
   const panOf = (x, z) => -Math.sin(H.angDiff(Math.atan2(-(x - P.x), -(z - P.z)), P.yaw));
   const at = (x, z, fn) => { panNow = Math.max(-1, Math.min(1, panOf(x, z))); try { fn(); } finally { panNow = null; } };
@@ -103,7 +127,7 @@
   const vAt = (x, z) => Math.min(1, 5 / (Math.hypot(x - P.x, z - P.z) + 3));
   H.sfx = {
     click, creak: v => creak(v),
-    creakAt: (x, z) => at(x, z, () => creak(vAt(x, z))),
+    creakAt: (x, z, m) => at(x, z, () => creak(vAt(x, z) * (m === undefined ? 1 : m))),
     squeakAt: (x, z) => { const v = vAt(x, z); at(x, z, () => tone(1500, 0.07, 'square', 0.06 * v)); setTimeout(() => at(x, z, () => tone(2000, 0.09, 'square', 0.05 * v)), 70); },
     smash: () => { noise(0.25, 0.18); tone(120, 0.15, 'square', 0.08); },
     throwSound: () => noise(0.12, 0.06),
@@ -170,7 +194,8 @@
     H.drawFace(jg, { jaw: 1.7, grin: 1.12, lidL: false, lidR: false, px: 0, py: 0 });
     caughtEl.className = 'show';
     caughtEl.querySelector('.msg').hidden = true;
-    noise(0.6, 0.3); tone(40, 0.7, 'sawtooth', 0.18); tone(95, 0.5, 'square', 0.08);
+    const k = H.RS ? 0.35 : 1; // reduced scares: quieter sting
+    noise(0.6, 0.3 * k); tone(40, 0.7, 'sawtooth', 0.18 * k); tone(95, 0.5, 'square', 0.08 * k);
     setTimeout(() => { caughtEl.className = 'show done'; const m = caughtEl.querySelector('.msg'); m.hidden = false; m.querySelector('h1').textContent = title || 'CAUGHT'; m.querySelector('b').textContent = fmt(G.cp ? G.cp.minutes : Math.floor(G.minutes / 60) * 60); }, 1500);
   }
   function retry() {
@@ -196,6 +221,17 @@
   function resume() { setTimeout(() => { if (!locked && !noLock && !G.over && !G.caught && !H.work.seated) overlay.hidden = false; }, 250); }
   H.api = { resume, noLock, keys, P, D, DV, G, flash, retry, onCaught, camera, scene, renderer, canvas, fmt, spawnFar: () => H.farthestWaypoint(P.x, P.z), resetDemon: (x, z) => Object.assign(D, H.makeDemon(x, z)) };
   H.applyFlags();
+
+  // ---- settings shared with index.html: mute, reduced scares, difficulty. The PC iframe gets them over postMessage. ----
+  function applySettings(s) {
+    H.RS = !!s.reducedScares;
+    document.body.classList.toggle('rs', H.RS);
+    if (BUSN) BUSN.g.gain.value = s.mute ? 0 : 1;
+    if (s.difficulty && s.difficulty !== F.diff && H.setDifficulty) H.setDifficulty(s.difficulty);
+    if (H.work.relay) H.work.relay(s);
+  }
+  RTOSettings.onChange(applySettings);
+  applySettings(RTOSettings.get());
 
   // ---- checkpoints: every full hour of the night (saved at the first calm moment) ----
   function takeCheckpoint(silent) {
@@ -285,18 +321,17 @@
   H.advance = (secs, hz) => { hz = hz || 30; for (let i = 0; i < secs * hz && !G.caught && !G.over; i++) { stepGame(1 / hz); H.updateWork(1 / hz); } };
 
   function frame(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-    stepGame(dt);
+    const dt = H.paused ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (!H.paused) stepGame(dt); // paused: no clock, demon, work or ambience ticks (last is kept current, so no jump on resume)
     DV.grp.visible = !demonOff && !F.hideDemon && (H.work.phase === 'night' || H.work.actorOn());
-    H.updateWork(dt);
-    audioFrame(dt);
+    if (!H.paused) { H.updateWork(dt); audioFrame(dt); }
     if (!!P.hidden !== H._lastHid) { H._lastHid = !!P.hidden; H.applyFlags(); }
     H.updateDemonView(DV, D, P, dt);
     // camera
     const bobY = P.moving ? Math.sin(P.bob) * (P.sprint ? 0.045 : 0.025) : 0;
     if (H.work.seated) { const c = H.work.camPose(); camera.position.set(c.x, c.y, c.z); camera.rotation.y = c.yaw; camera.rotation.x = c.pitch; }
     else if (P.hidden && P.hideSpot) {
-      const sp = P.hideSpot, shake = P.breath < 30 ? (Math.random() - 0.5) * 0.012 : 0;
+      const sp = P.hideSpot, shake = P.breath < 30 && !H.RS ? (Math.random() - 0.5) * 0.012 : 0; // no camera shake with reduced scares
       camera.position.set(sp.cam.x, sp.cam.y, sp.cam.z);
       camera.rotation.y = sp.yaw + P.hy + shake; camera.rotation.x = P.hp + Math.sin(now / 700) * 0.004 + shake;
     } else {
@@ -312,7 +347,7 @@
     renderer.render(scene, camera);
     if (H.devFrame) H.devFrame(now);
     // alert vignette: red pulse while hunted, faint while it is noticing you
-    const a = D.state === 'chase' ? 0.55 + 0.25 * Math.sin(now / 120) : Math.min(0.45, D.awareness * 0.45);
+    const a = D.state === 'chase' ? (H.RS ? 0.4 : 0.55 + 0.25 * Math.sin(now / 120)) : Math.min(0.45, D.awareness * 0.45); // reduced: steady, no pulse
     alertEl.style.opacity = G.caught ? 0 : a.toFixed(2);
     // interaction prompt + breath bar
     let ptxt = '';

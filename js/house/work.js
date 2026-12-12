@@ -69,6 +69,8 @@
   };
 
   const post = m => { try { W.frame && W.frame.contentWindow.postMessage(Object.assign({ rto: 1 }, m), '*'); } catch (e) {} };
+  // settings (mute / reduced scares / difficulty) go to the PC frame too
+  W.relay = function (s) { post({ type: 'settings', s: s }); };
 
   W.sit = function () {
     const A = H.api; if (!A || W.seated) return;
@@ -80,7 +82,7 @@
       W.pc.style.display = 'block';
       if (!W.frame) {
         const f = W.frame = document.createElement('iframe'); f.src = 'index.html?embed=1'; f.setAttribute('allow', 'autoplay');
-        f.addEventListener('load', () => post({ type: 'pause', v: !W.seated }));
+        f.addEventListener('load', () => { post({ type: 'pause', v: !W.seated }); W.relay(RTOSettings.get()); });
         W.pc.querySelector('.bez').insertBefore(f, W.pc.querySelector('.scan'));
       }
       post({ type: 'pause', v: false });
@@ -90,7 +92,7 @@
 
   W.stand = function (relock) {
     if (!W.seated) return;
-    W.seated = false; W.pc.style.display = 'none'; post({ type: 'pause', v: true }); W.look = 0; W.edge = 0; W.away = false;
+    W.seated = false; W.standAt = performance.now(); W.pc.style.display = 'none'; post({ type: 'pause', v: true }); W.look = 0; W.edge = 0; W.away = false;
     const A = H.api;
     // keyboard focus is still inside the PC frame (we clicked / pressed Esc in it), so WASD would go nowhere while the mouse looks around: take focus back, and drop keys whose keyup we never saw
     if (A) { for (const k in A.keys) A.keys[k] = false; W.refocus(); setTimeout(W.refocus, 120); }
@@ -114,35 +116,36 @@
   // 4 = the chair turns by itself; 5 = it is closer (near the door); 6 = in the doorway itself. Always half-seen, never a stare.
   W.cue = function (kind) {
     const T = H.T, S = H.sfx; if (!T || !S) return;
+    const m = H.RS ? 0.4 : 1; // reduced scares: every cue plays quieter
     const day = W.day || 1, od = T.doors.find(d => d.x === 3 && d.y === 6);
     const hallSpot = () => day >= 6 ? 'doorway' : day >= 5 ? 'hallNear' : 'hall';
     if (kind === 'door') {
       // the demon opens the office door (shut by default). Day 2+: slow footsteps come up behind you first, then a loud creak.
       const openIt = () => {
-        od.rate = 0.55; od.open = true; S.creakAt(od.x + 0.5, od.y + 0.5);
-        setTimeout(() => S.thump(0.5), 700);
-        setTimeout(() => S.footsteps(2, 0.14), 1500);
+        od.rate = 0.55; od.open = true; S.creakAt(od.x + 0.5, od.y + 0.5, m);
+        setTimeout(() => S.thump(0.5 * m), 700);
+        setTimeout(() => S.footsteps(2, 0.14 * m), 1500);
         if (day >= 2) setTimeout(() => W.glance(hallSpot(), true), 1800); // armed: shown only when you turn toward the door
       };
-      const go = () => { if (day >= 2) { S.approach(4, 0.08); setTimeout(openIt, 2500); } else openIt(); };
-      if (od && od.open) { od.rate = 3; od.open = false; S.thump(0.8); setTimeout(go, 3500); } // already open: it slams shut, then opens again
+      const go = () => { if (day >= 2) { S.approach(4, 0.08 * m); setTimeout(openIt, 2500); } else openIt(); };
+      if (od && od.open) { od.rate = 3; od.open = false; S.thump(0.8 * m); setTimeout(go, 3500); } // already open: it slams shut, then opens again
       else if (od) go();
-      else S.thump(0.6);
+      else S.thump(0.6 * m);
     } else if (kind === 'lights') {
-      W.flicker = 1.4; S.creak(0.4);
+      W.flicker = 1.4; S.creak(0.4 * m);
       const l = T.lights.find(q => q.room === 'o'); if (l && l.on) setTimeout(() => { l.on = false; if (l.lamp) l.lamp.intensity = 0; }, 1400);
       setTimeout(() => {
         const armed = day >= 2 && W.glance('corner');
         if (armed && day >= 4 && Math.random() < 0.6) W.drift(-0.9, 2.4); // the chair creaks round by itself, toward the corner
       }, 1600);
     } else if (kind === 'face') {
-      W.flare = 0.8; S.thump(0.9);
+      W.flare = 0.8; S.thump(0.9 * m);
       if (day >= 3) setTimeout(() => W.reflect(), 500); // something stands behind you, reflected in the monitor
     } else if (kind === 'glitch' || kind === 'fake') {
-      W.glitch = 0.7; S.whisper(1);
+      W.glitch = 0.7; S.whisper(m);
       if (od && od.open && day >= 2 && !W.actor && Math.random() < 0.5) W.spawnActor('walk', 9.5, 7.6, Math.PI / 2); // a shadow crosses the open doorway
     } else { // whisper: it breathes past behind you, left to right
-      W.flicker = 0.5; S.sweep(1.2, Math.random() < 0.5 ? 1 : -1); setTimeout(() => S.footsteps(2, 0.12), 900);
+      W.flicker = 0.5; S.sweep(1.2 * m, Math.random() < 0.5 ? 1 : -1); setTimeout(() => S.footsteps(2, 0.12 * m), 900);
       if (day >= 3 && od && od.open) W.glance(hallSpot());
       else if (day >= 3) W.glance('corner');
     }
@@ -154,7 +157,7 @@
   W.reflect = function () {
     const el = W.pc && W.pc.querySelector('.refl'); if (!el || !W.seated || W.away) return;
     el.style.left = Math.random() < 0.5 ? '62%' : '8%'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
-    if (H.sfx) H.sfx.whisper(0.5);
+    if (H.sfx) H.sfx.whisper(H.RS ? 0.2 : 0.5);
   };
 
   // ---- glances (Jaws rule: never confront, only hint) ----
@@ -225,10 +228,11 @@
       else {
         D.moving = false; D.yaw = a.yaw;
         const dir = Math.atan2(-(a.x - SEAT.x), -(a.z - SEAT.z));
-        if (!a.shown && W.seated && W.away && Math.abs(H.angDiff(dir, W.look)) < 0.55) { a.shown = true; a.t = 0; if (H.sfx) H.sfx.whisper(0.8); }
+        if (!a.shown && W.seated && W.away && Math.abs(H.angDiff(dir, W.look)) < 0.55) { a.shown = true; a.t = 0; if (H.sfx) H.sfx.whisper(H.RS ? 0.3 : 0.8); }
         if (a.shown) {
           a.t += dt; dimTarget = 1;
-          a.on = PATTERN.some(p => a.t >= p[0] && a.t < p[1]);
+          // reduced scares: the figure stays put for a moment instead of flickering in and out
+          a.on = H.RS ? (a.t >= 0.45 && a.t < 2.0) : PATTERN.some(p => a.t >= p[0] && a.t < p[1]);
           if (a.t > 2.4) a.life = 0;
         }
       }
@@ -247,8 +251,8 @@
     if (W.glow) {
       W.glow.intensity = W.phase === 'night' ? 0.15 : 0.55;
       let col = W.phase === 'night' ? 0x111820 : 0x4aa8ff, gcol = 0x6aa8ff;
-      if (W.flare > 0) { W.flare -= dt; col = 0xff3030; gcol = 0xff2020; W.glow.intensity = 1.6 * Math.max(0, W.flare / 0.8) + 0.4; }
-      if (W.glitch > 0) { W.glitch -= dt; col = Math.random() < 0.5 ? 0x4aa8ff : 0xb0ffd0; W.glow.intensity = 0.3 + Math.random() * 0.8; }
+      if (W.flare > 0) { W.flare -= dt; col = 0xff3030; gcol = 0xff2020; W.glow.intensity = (H.RS ? 0.5 : 1.6) * Math.max(0, W.flare / 0.8) + 0.4; }
+      if (W.glitch > 0) { W.glitch -= dt; if (!H.RS) { col = Math.random() < 0.5 ? 0x4aa8ff : 0xb0ffd0; W.glow.intensity = 0.3 + Math.random() * 0.8; } else W.glow.intensity = 0.5; } // reduced: no colour strobe
       if (W.scr) W.scr.material.color.setHex(col);
       W.glow.color.setHex(gcol);
     }
@@ -263,7 +267,7 @@
     const lamp = H.lamps && H.lamps.office;
     if (W.flicker > 0) {
       W.flicker -= dt;
-      if (lamp) { const lt = H.T && H.T.lights.find(l => l.room === 'o'); const base = lt ? (lt.on ? lt.base : 0) : lamp.intensity; lamp.intensity = Math.sin(W.flicker * 55) > 0.1 ? base : 0.05; if (W.flicker <= 0) lamp.intensity = base; }
+      if (lamp) { const lt = H.T && H.T.lights.find(l => l.room === 'o'); const base = lt ? (lt.on ? lt.base : 0) : lamp.intensity; lamp.intensity = H.RS ? base * 0.45 : (Math.sin(W.flicker * 55) > 0.1 ? base : 0.05); if (W.flicker <= 0) lamp.intensity = base; } // reduced: dims, does not strobe
     }
   };
 })(window.H = window.H || {});

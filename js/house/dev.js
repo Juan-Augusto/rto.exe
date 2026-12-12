@@ -34,6 +34,7 @@
     if (typeof syncUI === 'function') syncUI();
     document.querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('sel', b.dataset.pick === name));
     if (H.devToast) H.devToast('Difficulty: ' + name);
+    RTOSettings.set({ difficulty: name }); // shared with the pause menu and index.html (main.js applySettings ignores the echo)
   };
 
   H.menuOpen = false;
@@ -215,5 +216,9 @@
     b.classList.toggle('sel', b.dataset.pick === F.diff);
     b.addEventListener('click', e => { e.stopPropagation(); H.setDifficulty(b.dataset.pick); });
   });
+  // which difficulty wins at load: ?diff= in the URL, else the saved settings choice, else whatever the flags hold
+  // (runs last: setDifficulty() calls syncUI(), which needs the panel built)
+  { const want = DIFFS[q.get('diff')] ? q.get('diff') : (RTOSettings.get().difficulty || F.diff);
+    if (DIFFS[want] && want !== F.diff) H.setDifficulty(want); else RTOSettings.set({ difficulty: F.diff }); }
   if (q.has('menu')) setTimeout(() => setMenu(true), 0);
 })(window.H = window.H || {});
